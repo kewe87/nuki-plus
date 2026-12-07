@@ -5,7 +5,7 @@ import logging
 import time
 from datetime import datetime
 
-from . import NukiEntity, NukiBridge
+from . import NukiBridge, NukiEntity, async_add_new_entities
 from . import health
 from .states import DoorSensorStates, LockStates, DoorSecurityStates
 
@@ -16,36 +16,39 @@ PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    entities = []
     coordinator = entry.runtime_data
 
-    if coordinator.api.can_bridge():
-        entities.append(BridgeWifiVersion(coordinator))
-        entities.append(BridgeVersion(coordinator))
-        entities.append(BridgeLastRestart(coordinator))
-        entities.append(BridgeFailedActions(coordinator))
-        if coordinator.watch_log:
-            entities.append(BridgeDataErrors(coordinator))
-    entities.append(BridgeHealth(coordinator))
-    for dev_id in coordinator.data.get("devices", {}):
-        entities.append(LockState(coordinator, dev_id))
+    def build():
+        entities = []
+
         if coordinator.api.can_bridge():
-            entities.append(RSSI(coordinator, dev_id))
+            entities.append(BridgeWifiVersion(coordinator))
+            entities.append(BridgeVersion(coordinator))
+            entities.append(BridgeLastRestart(coordinator))
+            entities.append(BridgeFailedActions(coordinator))
             if coordinator.watch_log:
-                entities.append(BluetoothDrops(coordinator, dev_id))
-        entities.append(LastAction(coordinator, dev_id))
-        entities.append(LockVersion(coordinator, dev_id))
-        if coordinator.device_supports(dev_id, "batteryChargeState"):
-            entities.append(Battery(coordinator, dev_id))
-        if coordinator.device_supports(dev_id, "doorsensorStateName"):
-            entities.append(DoorSensorState(coordinator, dev_id))
-            entities.append(DoorSecurityState(coordinator, dev_id))
-        if coordinator.info_field(dev_id, None, "last_log"):
-            entities.append(LastLog(coordinator, dev_id))
-        if coordinator.info_field(dev_id, None, "last_unlock_log"):
-            entities.append(LastUnlockUser(coordinator, dev_id))
-        
-    async_add_entities(entities)
+                entities.append(BridgeDataErrors(coordinator))
+        entities.append(BridgeHealth(coordinator))
+        for dev_id in (coordinator.data or {}).get("devices", {}):
+            entities.append(LockState(coordinator, dev_id))
+            if coordinator.api.can_bridge():
+                entities.append(RSSI(coordinator, dev_id))
+                if coordinator.watch_log:
+                    entities.append(BluetoothDrops(coordinator, dev_id))
+            entities.append(LastAction(coordinator, dev_id))
+            entities.append(LockVersion(coordinator, dev_id))
+            if coordinator.device_supports(dev_id, "batteryChargeState"):
+                entities.append(Battery(coordinator, dev_id))
+            if coordinator.device_supports(dev_id, "doorsensorStateName"):
+                entities.append(DoorSensorState(coordinator, dev_id))
+                entities.append(DoorSecurityState(coordinator, dev_id))
+            if coordinator.info_field(dev_id, None, "last_log"):
+                entities.append(LastLog(coordinator, dev_id))
+            if coordinator.info_field(dev_id, None, "last_unlock_log"):
+                entities.append(LastUnlockUser(coordinator, dev_id))
+        return entities
+
+    async_add_new_entities(hass, entry, async_add_entities, build)
     return True
 
 

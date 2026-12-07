@@ -2,7 +2,7 @@ from homeassistant.components.select import SelectEntity
 
 import logging
 
-from . import NukiOpenerRingSuppressionEntity
+from . import NukiOpenerRingSuppressionEntity, async_add_new_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -10,18 +10,18 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(
-    hass,
-    entry,
-    async_add_entities
-):
-    entities = []
+async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = entry.runtime_data
 
-    for dev_id in coordinator.data.get("devices", {}):
-        if coordinator.info_field(dev_id, -1, "openerAdvancedConfig", "doorbellSuppression")  >= 0:
-            entities.append(NukiOpenerRingSuppressionSelect(coordinator, dev_id))
-    async_add_entities(entities)
+    def build():
+        entities = []
+
+        for dev_id in (coordinator.data or {}).get("devices", {}):
+            if coordinator.info_field(dev_id, -1, "openerAdvancedConfig", "doorbellSuppression")  >= 0:
+                entities.append(NukiOpenerRingSuppressionSelect(coordinator, dev_id))
+        return entities
+
+    async_add_new_entities(hass, entry, async_add_entities, build)
     return True
 
 

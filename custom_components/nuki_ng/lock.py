@@ -2,7 +2,7 @@ import logging
 
 from homeassistant.components.lock import LockEntity, LockEntityFeature
 
-from . import NukiEntity
+from . import NukiEntity, async_add_new_entities
 from .states import LockModes, LockStates
 
 _LOGGER = logging.getLogger(__name__)
@@ -13,7 +13,11 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = entry.runtime_data
-    async_add_entities(Lock(coordinator, dev_id) for dev_id in coordinator.data.get("devices", {}))
+
+    def build():
+        return [Lock(coordinator, dev_id) for dev_id in (coordinator.data or {}).get("devices", {})]
+
+    async_add_new_entities(hass, entry, async_add_entities, build)
     return True
 
 

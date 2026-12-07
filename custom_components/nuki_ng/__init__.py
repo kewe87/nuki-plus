@@ -5,6 +5,8 @@ import re
 import asyncio
 import logging
 import secrets
+from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
 
 import voluptuous as vol
 
@@ -12,7 +14,7 @@ from homeassistant.components import webhook
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall, callback, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -20,7 +22,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .constants import AUTH_AUTO, CONF_AUTH_MODE, CONF_WEBHOOK_ID, DOMAIN, OPEN_ACTIONS, PLATFORMS
 from .nuki import (
@@ -34,6 +39,10 @@ from .nuki import (
 
 # Deleting an entry must not hang on an unreachable bridge.
 REMOVE_TIMEOUT = 15
+
+# A device the bridge no longer reports is removed after this time, so a
+# short gap in the device list (bridge restart, web API hiccup) removes nothing.
+STALE_DEVICE_TIME = timedelta(minutes=30)
 
 TO_REDACT = {"token", "web_token", CONF_WEBHOOK_ID}
 
@@ -77,6 +86,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
 
     _remove_legacy_devices(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(coordinator.async_add_listener(_stale_device_remover(hass, entry, coordinator)))
     if not hasattr(config_entries, "OptionsFlowWithReload"):  # pragma: no cover - HA < 2025.8
         # Newer versions reload through the options flow: HA 2026.12 drops
         # support for an update listener next to the reload after re-authentication.
@@ -107,6 +117,68 @@ def _remove_legacy_devices(hass: HomeAssistant, entry: ConfigEntry, coordinator)
         if legacy and legacy <= current:
             _LOGGER.info("Removing the leftover device %s of an older version", device.name)
             dev_reg.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+
+
+def _stale_device_remover(hass: HomeAssistant, entry: ConfigEntry, coordinator) -> Callable[[], None]:
+    """Remove locks and openers that the bridge stopped reporting (unpaired).
+
+    Only while the updates work and the bridge still reports other devices,
+    and only after STALE_DEVICE_TIME. The bridge device itself is never removed.
+    """
+    missing_since: dict[str, datetime] = {}
+
+    @callback
+    def _check() -> None:
+        devices = (coordinator.data or {}).get("devices")
+        if not coordinator.last_update_success or not devices:
+            return
+        current = _current_ids(coordinator)
+        now = dt_util.utcnow()
+        dev_reg = dr.async_get(hass)
+        gone = set()
+        for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+            ids = {str(ident[1]) for ident in device.identifiers if ident[0] == DOMAIN}
+            if not ids or ids & current or entry.unique_id in ids:
+                continue
+            gone.add(device.id)
+            since = missing_since.setdefault(device.id, now)
+            if now - since >= STALE_DEVICE_TIME:
+                _LOGGER.info("Removing %s, the bridge no longer reports it", device.name)
+                dev_reg.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+        for device_id in set(missing_since) - gone:
+            del missing_since[device_id]
+
+    return _check
+
+
+@callback
+def async_add_new_entities(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+    build: Callable[[], Iterable[Entity]],
+) -> None:
+    """Add the entities of build() now and whenever new ones turn up.
+
+    A lock paired later, a new authorization or a newly reported feature gets
+    its entities without a reload. An entity is added again once it was removed
+    (its device removed as stale and paired again later).
+    """
+    coordinator = entry.runtime_data
+    known: set[str] = set()
+
+    @callback
+    def _add() -> None:
+        new = [entity for entity in build() if entity.unique_id not in known]
+        for entity in new:
+            uid = entity.unique_id
+            known.add(uid)
+            entity.async_on_remove(lambda uid=uid: known.discard(uid))
+        if new:
+            async_add_entities(new)
+
+    _add()
+    entry.async_on_unload(coordinator.async_add_listener(_add))
 
 
 async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEntry, device) -> bool:

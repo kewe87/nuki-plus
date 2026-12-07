@@ -3,7 +3,7 @@ from homeassistant.core import callback
 
 import logging
 
-from . import NukiEntity
+from . import NukiEntity, async_add_new_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -12,14 +12,18 @@ PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    entities = []
     coordinator = entry.runtime_data
 
-    if coordinator.api.can_bridge():
-        for dev_id in coordinator.data.get("devices", {}):
-            if coordinator.is_opener(dev_id):
-                entities.append(DoorbellRing(coordinator, dev_id))
-    async_add_entities(entities)
+    def build():
+        entities = []
+
+        if coordinator.api.can_bridge():
+            for dev_id in (coordinator.data or {}).get("devices", {}):
+                if coordinator.is_opener(dev_id):
+                    entities.append(DoorbellRing(coordinator, dev_id))
+        return entities
+
+    async_add_new_entities(hass, entry, async_add_entities, build)
     return True
 
 

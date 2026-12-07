@@ -8,7 +8,7 @@ from homeassistant.components.update import (
     UpdateEntityFeature,
 )
 
-from . import NukiEntity
+from . import NukiEntity, async_add_new_entities
 from . import firmware
 
 # The coordinator already queues every bridge request, so entities need no limit of their own.
@@ -19,11 +19,15 @@ async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = entry.runtime_data
     if not coordinator.firmware_check:
         return True
-    async_add_entities(
-        NukiFirmware(coordinator, dev_id)
-        for dev_id, item in (coordinator.data.get("devices") or {}).items()
-        if item.get("deviceType") in firmware.PRODUCT_BY_DEVICE_TYPE
-    )
+
+    def build():
+        return [
+            NukiFirmware(coordinator, dev_id)
+            for dev_id, item in ((coordinator.data or {}).get("devices") or {}).items()
+            if item.get("deviceType") in firmware.PRODUCT_BY_DEVICE_TYPE
+        ]
+
+    async_add_new_entities(hass, entry, async_add_entities, build)
     return True
 
 

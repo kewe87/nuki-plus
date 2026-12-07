@@ -3,7 +3,7 @@ from homeassistant.helpers.entity import EntityCategory
 
 import logging
 
-from . import NukiEntity, NukiBridge
+from . import NukiBridge, NukiEntity, async_add_new_entities
 from .states import DoorSensorStates, LockStates, LockModes
 
 _LOGGER = logging.getLogger(__name__)
@@ -13,25 +13,29 @@ PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    entities = []
     coordinator = entry.runtime_data
 
-    for dev_id in coordinator.data.get("devices", {}):
-        entities.append(BatteryLow(coordinator, dev_id))
-        if coordinator.device_supports(dev_id, "batteryCharging"):
-            entities.append(BatteryCharging(coordinator, dev_id))
-        entities.append(LockState(coordinator, dev_id))
-        if coordinator.device_supports(dev_id, "keypadBatteryCritical"):
-            entities.append(KeypadBatteryLow(coordinator, dev_id))
-        if coordinator.is_opener(dev_id):
-            entities.append(RingAction(coordinator, dev_id))
-        if coordinator.device_supports(dev_id, "doorsensorStateName"):
-            entities.append(DoorState(coordinator, dev_id))
-    if coordinator.api.can_bridge():
-        entities.append(BridgeServerConnection(coordinator))
-        entities.append(BridgeCallbackSet(coordinator))
-        entities.append(BridgeCallbackReachable(coordinator))
-    async_add_entities(entities)
+    def build():
+        entities = []
+
+        for dev_id in (coordinator.data or {}).get("devices", {}):
+            entities.append(BatteryLow(coordinator, dev_id))
+            if coordinator.device_supports(dev_id, "batteryCharging"):
+                entities.append(BatteryCharging(coordinator, dev_id))
+            entities.append(LockState(coordinator, dev_id))
+            if coordinator.device_supports(dev_id, "keypadBatteryCritical"):
+                entities.append(KeypadBatteryLow(coordinator, dev_id))
+            if coordinator.is_opener(dev_id):
+                entities.append(RingAction(coordinator, dev_id))
+            if coordinator.device_supports(dev_id, "doorsensorStateName"):
+                entities.append(DoorState(coordinator, dev_id))
+        if coordinator.api.can_bridge():
+            entities.append(BridgeServerConnection(coordinator))
+            entities.append(BridgeCallbackSet(coordinator))
+            entities.append(BridgeCallbackReachable(coordinator))
+        return entities
+
+    async_add_new_entities(hass, entry, async_add_entities, build)
     return True
 
 

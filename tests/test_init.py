@@ -2,6 +2,8 @@
 
 import logging
 
+import pytest
+
 from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
@@ -195,3 +197,131 @@ async def test_deleting_with_a_fixed_token_kind(hass, fake):
     fake.callbacks.append({"id": 5, "url": f"http://somewhere{'/api/webhook/' + HOOK_ID}"})
     await hass.config_entries.async_remove(entry.entry_id)
     assert fake.callbacks == []
+
+
+SECOND_LOCK_ID = 0x4B5C6D7E
+
+
+def _find(hass, entry, nuki_id):
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        if (DOMAIN, nuki_id) in device.identifiers:
+            return device
+    return None
+
+
+class _Clock:
+    """Stands in for dt_util in the stale check (freezing time stalls the request pacing)."""
+
+    def __init__(self):
+        from homeassistant.util import dt as dt_util
+
+        self.now = dt_util.utcnow()
+
+    def utcnow(self):
+        return self.now
+
+    def tick(self, delta):
+        self.now += delta
+
+
+@pytest.fixture
+def freezer(monkeypatch):
+    clock = _Clock()
+    monkeypatch.setattr("custom_components.nuki_ng.dt_util", clock)
+    return clock
+
+
+async def _poll(hass, entry):
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+
+def _entities_of(hass, entry, nuki_id):
+    from homeassistant.helpers import entity_registry as er
+
+    device = _find(hass, entry, nuki_id)
+    return er.async_entries_for_device(er.async_get(hass), device.id) if device else []
+
+
+async def test_newly_paired_lock_gets_its_entities_without_reload(hass, fake):
+    from .conftest import lock_item
+
+    entry = await setup_entry(hass, data={"web_token": ""})
+    item = lock_item()
+    item.update(nukiId=SECOND_LOCK_ID, name="Keller")
+    fake.devices[SECOND_LOCK_ID] = item
+    await _poll(hass, entry)
+
+    device = _find(hass, entry, SECOND_LOCK_ID)
+    assert device is not None and device.name == "Nuki Keller"
+    lock = hass.states.get("lock.nuki_keller_lock")
+    assert lock is not None and lock.state == "locked"
+    assert len(_entities_of(hass, entry, SECOND_LOCK_ID)) == len(_entities_of(hass, entry, LOCK_ID))
+    # Polling again adds nothing twice
+    states = len(hass.states.async_all())
+    await _poll(hass, entry)
+    assert len(hass.states.async_all()) == states
+
+
+async def test_unpaired_lock_is_removed_after_a_while(hass, fake, freezer, caplog):
+    from custom_components.nuki_ng import STALE_DEVICE_TIME
+
+    entry = await setup_entry(hass, data={"web_token": ""})
+    removed = fake.devices.pop(LOCK_ID)
+    await _poll(hass, entry)
+    assert _find(hass, entry, LOCK_ID) is not None, "a short gap removes nothing"
+
+    # The lock comes back before the time is up: the clock starts over
+    fake.devices[LOCK_ID] = removed
+    await _poll(hass, entry)
+    freezer.tick(STALE_DEVICE_TIME)
+    fake.devices.pop(LOCK_ID)
+    await _poll(hass, entry)
+    assert _find(hass, entry, LOCK_ID) is not None
+
+    freezer.tick(STALE_DEVICE_TIME)
+    caplog.set_level(logging.INFO)
+    await _poll(hass, entry)
+    assert _find(hass, entry, LOCK_ID) is None
+    assert _entities_of(hass, entry, LOCK_ID) == []
+    assert hass.states.get("lock.nuki_haustur_lock") is None
+    assert "Removing Nuki Haustür, the bridge no longer reports it" in caplog.text
+    assert _find(hass, entry, OPENER_ID) is not None
+    assert _find(hass, entry, HARDWARE_ID) is not None
+
+    # Paired again: device and entities come back
+    fake.devices[LOCK_ID] = removed
+    await _poll(hass, entry)
+    assert _find(hass, entry, LOCK_ID) is not None
+    assert hass.states.get("lock.nuki_haustur_lock").state == "locked"
+
+
+async def test_nothing_is_removed_while_the_bridge_reports_no_devices_or_fails(hass, fake, freezer):
+    from custom_components.nuki_ng import STALE_DEVICE_TIME
+
+    entry = await setup_entry(hass, data={"web_token": ""})
+    saved = dict(fake.devices)
+    fake.devices.clear()
+    await _poll(hass, entry)
+    freezer.tick(STALE_DEVICE_TIME * 2)
+    await _poll(hass, entry)
+    assert _find(hass, entry, LOCK_ID) is not None
+
+    fake.devices.update(saved)
+    fake.devices.pop(LOCK_ID)
+    entry.runtime_data.last_update_success = False
+    entry.runtime_data.async_update_listeners()
+    freezer.tick(STALE_DEVICE_TIME * 2)
+    entry.runtime_data.async_update_listeners()
+    assert _find(hass, entry, LOCK_ID) is not None
+
+
+async def test_bridge_device_is_never_removed_as_stale(hass, fake, freezer):
+    from custom_components.nuki_ng import STALE_DEVICE_TIME
+
+    entry = await setup_entry(hass, data={"web_token": ""})
+    del fake.info["ids"]
+    await _poll(hass, entry)
+    freezer.tick(STALE_DEVICE_TIME * 2)
+    await _poll(hass, entry)
+    assert _find(hass, entry, HARDWARE_ID) is not None

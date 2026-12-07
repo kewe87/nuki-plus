@@ -3,7 +3,7 @@ from homeassistant.helpers.entity import EntityCategory
 
 import logging
 
-from . import NukiEntity, NukiOpenerRingSuppressionEntity
+from . import NukiEntity, NukiOpenerRingSuppressionEntity, async_add_new_entities
 from .states import LockModes
 
 _LOGGER = logging.getLogger(__name__)
@@ -12,28 +12,28 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(
-    hass,
-    entry,
-    async_add_entities
-):
-    entities = []
+async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = entry.runtime_data
 
-    for dev_id in coordinator.data.get("devices", {}):
-        for auth_id in coordinator.device_data(dev_id).get("web_auth", {}):
-            entities.append(AuthEntry(coordinator, dev_id, auth_id))
-        if coordinator.info_field(dev_id, None, "advancedConfig", "autoLock") != None:
-            entities.append(LockAutoLock(coordinator, dev_id))
-        if coordinator.info_field(dev_id, None, "config", "buttonEnabled") != None:
-            entities.append(LockButtonEnabled(coordinator, dev_id))            
-        if coordinator.info_field(dev_id, -1, "openerAdvancedConfig", "doorbellSuppression")  >= 0:
-            entities.append(OpenerRingSuppression(coordinator, dev_id))
-            entities.append(OpenerRingSuppressionRTO(coordinator, dev_id))
-            entities.append(OpenerRingSuppressionCM(coordinator, dev_id))
-        if coordinator.is_opener(dev_id):
-            entities.append(OpenerContinuousMode(coordinator, dev_id))
-    async_add_entities(entities)
+    def build():
+        entities = []
+
+        for dev_id in (coordinator.data or {}).get("devices", {}):
+            for auth_id in coordinator.device_data(dev_id).get("web_auth", {}):
+                entities.append(AuthEntry(coordinator, dev_id, auth_id))
+            if coordinator.info_field(dev_id, None, "advancedConfig", "autoLock") != None:
+                entities.append(LockAutoLock(coordinator, dev_id))
+            if coordinator.info_field(dev_id, None, "config", "buttonEnabled") != None:
+                entities.append(LockButtonEnabled(coordinator, dev_id))            
+            if coordinator.info_field(dev_id, -1, "openerAdvancedConfig", "doorbellSuppression")  >= 0:
+                entities.append(OpenerRingSuppression(coordinator, dev_id))
+                entities.append(OpenerRingSuppressionRTO(coordinator, dev_id))
+                entities.append(OpenerRingSuppressionCM(coordinator, dev_id))
+            if coordinator.is_opener(dev_id):
+                entities.append(OpenerContinuousMode(coordinator, dev_id))
+        return entities
+
+    async_add_new_entities(hass, entry, async_add_entities, build)
     return True
 
 

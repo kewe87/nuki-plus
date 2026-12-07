@@ -3,7 +3,7 @@ from homeassistant.helpers.entity import EntityCategory
 
 import logging
 
-from . import NukiBridge
+from . import NukiBridge, async_add_new_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -12,14 +12,18 @@ PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    entities = []
     coordinator = entry.runtime_data
 
-    entities.append(NukiCheckupButton(coordinator))
-    if coordinator.api.can_bridge():
-        entities.append(NukiBridgeRestartButton(coordinator))
-        entities.append(NukiBridgeFWUpdateButton(coordinator))
-    async_add_entities(entities)
+    def build():
+        entities = []
+
+        entities.append(NukiCheckupButton(coordinator))
+        if coordinator.api.can_bridge():
+            entities.append(NukiBridgeRestartButton(coordinator))
+            entities.append(NukiBridgeFWUpdateButton(coordinator))
+        return entities
+
+    async_add_new_entities(hass, entry, async_add_entities, build)
     return True
 
 class NukiBridgeRestartButton(NukiBridge, ButtonEntity):

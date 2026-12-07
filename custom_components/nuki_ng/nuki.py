@@ -710,7 +710,7 @@ class NukiCoordinator(DataUpdateCoordinator[JsonDict]):
         self.bridge_log = BridgeLog()
         self.action_stats: dict[str, ActionStats] = {}
         self.last_checkup: JsonDict | None = None
-        self._log_read = 0.0
+        self._log_read = -float(LOG_READ_SECONDS)  # due at once, even right after the host booted
         self._health_store: Store[JsonDict] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.health")
         self.bridge_last_restart: datetime | None = None
         self._ring_listeners: dict[int, list[Callable[[JsonDict], None]]] = {}

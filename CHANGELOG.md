@@ -15,6 +15,7 @@
 - Fixed: re-authentication would have failed from Home Assistant 2026.12 on (update listener next to the reload); options now reload through the options flow.
 - Entities no longer limit parallel updates (the coordinator queues every bridge request).
 - Test suite against a simulated bridge and Web API (99 % coverage), type checking with mypy (strict) in the GitHub workflow.
+- **Bridge log read right after a host restart.** Until now the first read waited up to ten minutes when the host had just booted.
 
 ## 0.7.5 – 2026-11-28
 

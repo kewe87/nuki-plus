@@ -15,6 +15,7 @@
 - Behoben: Die Neuanmeldung wäre ab Home Assistant 2026.12 fehlgeschlagen (Update-Listener neben dem Neuladen); Optionen laden jetzt über den Options-Dialog neu.
 - Entitäten begrenzen parallele Updates nicht mehr (der Coordinator reiht jede Bridge-Anfrage ein).
 - Testsuite gegen eine simulierte Bridge und Web API (99 % Abdeckung), Typprüfung mit mypy (strict) im GitHub-Workflow.
+- **Bridge-Log direkt nach einem Neustart des Hosts gelesen.** Bisher wartete das erste Lesen bis zu zehn Minuten, wenn der Host gerade hochgefahren war.
 
 ## 0.7.5 – 28.11.2026
 

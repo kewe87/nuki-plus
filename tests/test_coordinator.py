@@ -622,3 +622,15 @@ async def test_bridge_with_fixed_ip_is_not_resolved_again(hass, fake, entry, cli
     resp = await client.post(HOOK, json={"nukiId": LOCK_ID, "deviceType": 4, "state": 3})
     assert resp.status == 403
     assert coordinator._bridge_ips == {BRIDGE}
+
+
+async def test_bridge_log_is_read_at_once_right_after_the_host_booted(hass, fake):
+    fake.log = [_log(10, "UartCRCError")]
+    import time as real_time
+    from unittest.mock import MagicMock
+
+    booted = MagicMock(wraps=real_time)
+    booted.monotonic.return_value = 5.0  # the host started five seconds ago
+    with patch("custom_components.nuki_ng.nuki.time", booted):
+        await setup_entry(hass)
+    assert len(fake.requests("/log")) == 1

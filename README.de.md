@@ -49,11 +49,11 @@ Verglichen mit der in Home Assistant eingebauten **Core**-Integration und mit **
 | RSSI, Keypad-Batterie | ❌ | ✅ | ✅ |
 | Erneute Anmeldung | ✅ | ❌ | ✅ |
 | Diagnose-Download | ❌ | ❌ | ✅ |
-| DHCP-Erkennung | ✅ | ❌ | ❌ ² |
+| DHCP-Erkennung | ✅ | ❌ | ✅ ² |
 
 ✅ ja · ☑️ teilweise · ❌ nein · ➖ nicht zutreffend
 
-<sub>¹ optional, standardmäßig aus · ² Erkennung stattdessen über Nuki-Server · ³ wiederholt gar nicht<br>
+<sub>¹ optional, standardmäßig aus · ² zusätzlich über den Nuki-Server; eine bekannte Bridge bekommt ihre neue IP-Adresse · ³ wiederholt gar nicht<br>
 Core = Home Assistant 2026.11 (pynuki 1.6.3), kvj = kvj/hass_nuki_ng 0.5.5, am Quellcode geprüft.</sub>
 
 **Umstieg von kvj ohne Aufwand:** gleiche Domain, gleiche Entitäts-IDs.

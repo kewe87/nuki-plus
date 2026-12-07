@@ -311,3 +311,81 @@ async def test_reconfigure_web_only_entry_new_web_token(hass, fake):
     assert done["reason"] == "reconfigure_successful"
     assert entry.unique_id is None
     assert entry.data["web_token"] == "new-web"
+
+
+def _dhcp(ip="192.168.1.51", hostname=f"nuki_bridge_{HARDWARE_ID:x}"):
+    from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+
+    return DhcpServiceInfo(ip=ip, hostname=hostname, macaddress="54d272aabbcc")
+
+
+async def _discover(hass, info=None):
+    from homeassistant.config_entries import SOURCE_DHCP
+
+    return await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_DHCP}, data=info or _dhcp())
+
+
+async def test_dhcp_discovered_bridge_is_set_up(hass, fake, no_setup):
+    result = await _discover(hass)
+    assert result["step_id"] == "discovery_confirm"
+    assert result["description_placeholders"] == {"address": "192.168.1.51"}
+    assert "address" not in [str(marker) for marker in result["data_schema"].schema]
+    flows = hass.config_entries.flow.async_progress()
+    assert flows[0]["context"]["title_placeholders"] == {"name": f"Nuki Bridge {HARDWARE_ID:X}"}
+    assert flows[0]["context"]["unique_id"] == str(HARDWARE_ID)
+
+    error = await hass.config_entries.flow.async_configure(result["flow_id"], {"update_seconds": 30})
+    assert error["errors"] == {"base": "no_token"}
+    assert error["description_placeholders"] == {"address": "192.168.1.51"}
+
+    done = await hass.config_entries.flow.async_configure(result["flow_id"], {"token": TOKEN, "update_seconds": 30})
+    assert done["type"] is FlowResultType.CREATE_ENTRY
+    assert done["data"]["address"] == "192.168.1.51"
+    assert done["result"].unique_id == str(HARDWARE_ID)
+    assert "192.168.1.51" in fake.bridge_hosts
+
+
+async def test_manual_setup_while_a_discovery_is_open(hass, fake, no_setup):
+    await _discover(hass)
+    done = await _submit(hass)
+    assert done["type"] is FlowResultType.CREATE_ENTRY
+    assert done["result"].unique_id == str(HARDWARE_ID)
+
+
+async def test_dhcp_rejects_other_host_names(hass, fake):
+    result = await _discover(hass, _dhcp(hostname="nuki_bridge_xyz"))
+    assert result["reason"] == "not_nuki_bridge"
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        (BRIDGE, "192.168.1.51"),
+        (f"{BRIDGE}:8081", "192.168.1.51:8081"),
+        ("nuki.local", "nuki.local"),
+        ("nuki.local:8080", "nuki.local:8080"),
+        ("192.168.1.51", "192.168.1.51"),
+    ],
+)
+async def test_dhcp_updates_the_address_of_a_known_bridge(hass, fake, address, expected):
+    entry = make_entry(data={"address": address})
+    entry.add_to_hass(hass)
+    result = await _discover(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data["address"] == expected
+
+
+async def test_dhcp_reloads_a_moved_bridge(hass, fake):
+    entry = await setup_entry(hass)
+    result = await _discover(hass)
+    assert result["reason"] == "already_configured"
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.api.host == "192.168.1.51"
+
+
+async def test_dhcp_ignores_web_only_entries(hass, fake):
+    make_entry(data={"address": "", "token": ""}, unique_id=None).add_to_hass(hass)
+    result = await _discover(hass)
+    assert result["step_id"] == "discovery_confirm"

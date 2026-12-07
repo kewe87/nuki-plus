@@ -30,6 +30,17 @@
           "token": "Bridge-API-Token",
           "web_token": "Web-API-Token (optional)"
         }
+      },
+      "discovery_confirm": {
+        "title": "Nuki Bridge gefunden",
+        "description": "Unter {address} wurde eine Nuki Bridge gefunden. Bitte das API-Token der Bridge (Nuki-App: Bridge > Verwalten > API) und/oder ein Web-API-Token eingeben.",
+        "data": {
+          "name": "Name des Eintrags (optional)",
+          "token": "Bridge-API-Token",
+          "web_token": "Web-API-Token (optional)",
+          "hass_url": "Home-Assistant-URL für Bridge-Callbacks (HTTP, leer = automatisch)",
+          "update_seconds": "Abfrageintervall"
+        }
       }
     },
     "error": {
@@ -45,8 +56,11 @@
       "already_configured": "Diese Bridge ist bereits eingerichtet",
       "reauth_successful": "Neuanmeldung erfolgreich",
       "wrong_bridge": "Diese Adresse oder dieses Token gehört zu einer anderen Bridge",
-      "reconfigure_successful": "Die Einstellungen wurden geändert"
-    }
+      "reconfigure_successful": "Die Einstellungen wurden geändert",
+      "not_nuki_bridge": "Dieses Gerät ist keine Nuki Bridge",
+      "already_in_progress": "Die Einrichtung dieser Bridge läuft bereits"
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {

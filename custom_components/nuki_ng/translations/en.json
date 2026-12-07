@@ -30,6 +30,17 @@
           "token": "Bridge API token",
           "web_token": "Web API token (optional)"
         }
+      },
+      "discovery_confirm": {
+        "title": "Nuki bridge found",
+        "description": "A Nuki bridge was found at {address}. Enter its API token (Nuki app: Bridge > Manage > API) and/or a Web API token.",
+        "data": {
+          "name": "Entry name (optional)",
+          "token": "Bridge API token",
+          "web_token": "Web API token (optional)",
+          "hass_url": "Home Assistant URL for bridge callbacks (HTTP, empty = automatic)",
+          "update_seconds": "State polling interval"
+        }
       }
     },
     "error": {
@@ -45,8 +56,11 @@
       "already_configured": "This bridge is already configured",
       "reauth_successful": "Re-authentication was successful",
       "wrong_bridge": "This address or token belongs to a different bridge",
-      "reconfigure_successful": "The settings were changed"
-    }
+      "reconfigure_successful": "The settings were changed",
+      "not_nuki_bridge": "This device is not a Nuki bridge",
+      "already_in_progress": "Setup of this bridge is already in progress"
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {

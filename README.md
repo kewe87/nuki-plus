@@ -49,11 +49,11 @@ Compared with the **Core** integration built into Home Assistant and with **kvj*
 | RSSI, keypad battery | ❌ | ✅ | ✅ |
 | Re-authentication | ✅ | ❌ | ✅ |
 | Diagnostics download | ❌ | ❌ | ✅ |
-| DHCP discovery | ✅ | ❌ | ❌ ² |
+| DHCP discovery | ✅ | ❌ | ✅ ² |
 
 ✅ yes · ☑️ partly · ❌ no · ➖ not applicable
 
-<sub>¹ optional, off by default · ² discovery via Nuki server instead · ³ no retries at all<br>
+<sub>¹ optional, off by default · ² also via the Nuki server; a known bridge gets its new IP address · ³ no retries at all<br>
 Core = Home Assistant 2026.11 (pynuki 1.6.3), kvj = kvj/hass_nuki_ng 0.5.5, checked against their source code.</sub>
 
 **Switching from kvj is painless:** same domain, same entity IDs.

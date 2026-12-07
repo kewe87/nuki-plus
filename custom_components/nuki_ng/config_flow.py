@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import logging
 import secrets
 
@@ -42,6 +43,11 @@ from .constants import (
     DEFAULT_ACTION_RETRIES,
     DOMAIN,
 )
+try:
+    from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+except ImportError:  # pragma: no cover - HA < 2025.2
+    from homeassistant.components.dhcp import DhcpServiceInfo
+
 from .nuki import NukiAuthError, NukiError, NukiInterface, redact
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,6 +61,20 @@ def _seconds(minimum, maximum):
     return NumberSelector(
         NumberSelectorConfig(min=minimum, max=maximum, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="s")
     )
+
+
+def _moved_address(address: str, ip: str) -> str | None:
+    """The new address of a bridge found at ip, or None to leave the address alone.
+
+    Only an IP address is replaced (keeping a port), a host name is kept: it follows the bridge itself.
+    """
+    host, sep, port = address.rpartition(":") if address.count(":") == 1 else (address, "", "")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    new = f"{ip}{sep}{port}"
+    return new if new != address else None
 
 
 async def _validate(hass, config: dict) -> tuple[str | None, str | None, str | None]:
@@ -94,6 +114,7 @@ async def _validate(hass, config: dict) -> tuple[str | None, str | None, str | N
 class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
+    _discovered = ""
 
     def _hass_url(self) -> str:
         try:
@@ -103,53 +124,85 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return url if url.lower().startswith("http://") else ""
 
     async def async_step_user(self, user_input=None):
-        errors = {}
         if user_input is None:
-            user_input = {
+            return self._setup_form("user", {
                 "address": await NukiInterface(self.hass).discover_bridge(),
                 "hass_url": self._hass_url(),
-            }
+            })
+        return await self._async_setup("user", user_input)
+
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo):
+        """A Nuki bridge (host name nuki_bridge_<hardware id in hex>) showed up on the network."""
+        try:
+            hardware_id = int(discovery_info.hostname.lower().removeprefix("nuki_bridge_"), 16)
+        except ValueError:
+            return self.async_abort(reason="not_nuki_bridge")
+        await self.async_set_unique_id(str(hardware_id))
+        for entry in self._async_current_entries(include_ignore=False):
+            if entry.unique_id == self.unique_id:
+                address = _moved_address(entry.data.get("address", ""), discovery_info.ip)
+                self._abort_if_unique_id_configured(updates={"address": address} if address else None)
+        self._abort_if_unique_id_configured()
+        self._discovered = discovery_info.ip
+        self.context["title_placeholders"] = {"name": f"Nuki Bridge {hardware_id:X}"}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(self, user_input=None):
+        if user_input is None:
+            return self._setup_form("discovery_confirm", {"address": self._discovered, "hass_url": self._hass_url()})
+        return await self._async_setup("discovery_confirm", {"address": self._discovered, **user_input})
+
+    async def _async_setup(self, step_id: str, user_input: dict):
+        errors = {}
+        hass_url = (user_input.get("hass_url") or "").strip().rstrip("/")
+        if not user_input.get("token") and not user_input.get("web_token"):
+            errors["base"] = "no_token"
+        elif user_input.get("token") and not user_input.get("address"):
+            errors["base"] = "no_bridge_url"
+        elif hass_url.lower().startswith("https://"):
+            errors["base"] = "https_not_supported"
         else:
-            hass_url = (user_input.get("hass_url") or "").strip().rstrip("/")
-            if not user_input.get("token") and not user_input.get("web_token"):
-                errors["base"] = "no_token"
-            elif user_input.get("token") and not user_input.get("address"):
-                errors["base"] = "no_bridge_url"
-            elif hass_url.lower().startswith("https://"):
-                errors["base"] = "https_not_supported"
+            title, unique_id, err = await _validate(self.hass, user_input)
+            if err:
+                errors["base"] = err
             else:
-                title, unique_id, err = await _validate(self.hass, user_input)
-                if err:
-                    errors["base"] = err
-                else:
-                    if unique_id:
-                        await self.async_set_unique_id(unique_id)
-                        self._abort_if_unique_id_configured()
-                    data = {
-                        "address": user_input.get("address", ""),
-                        "token": user_input.get("token", ""),
-                        "web_token": user_input.get("web_token", ""),
-                        "name": user_input.get("name", ""),
-                        CONF_WEBHOOK_ID: secrets.token_hex(32),
-                    }
-                    options = {
-                        "hass_url": hass_url,
-                        "update_seconds": int(user_input.get("update_seconds", 30)),
-                        CONF_AUTH_MODE: AUTH_AUTO,
-                        CONF_ACTION_RETRIES: DEFAULT_ACTION_RETRIES,
-                    }
-                    return self.async_create_entry(
-                        title=user_input.get("name") or title or "Nuki", data=data, options=options
-                    )
+                if unique_id:
+                    await self.async_set_unique_id(unique_id, raise_on_progress=False)
+                    self._abort_if_unique_id_configured()
+                data = {
+                    "address": user_input.get("address", ""),
+                    "token": user_input.get("token", ""),
+                    "web_token": user_input.get("web_token", ""),
+                    "name": user_input.get("name", ""),
+                    CONF_WEBHOOK_ID: secrets.token_hex(32),
+                }
+                options = {
+                    "hass_url": hass_url,
+                    "update_seconds": int(user_input.get("update_seconds", 30)),
+                    CONF_AUTH_MODE: AUTH_AUTO,
+                    CONF_ACTION_RETRIES: DEFAULT_ACTION_RETRIES,
+                }
+                return self.async_create_entry(
+                    title=user_input.get("name") or title or "Nuki", data=data, options=options
+                )
+        return self._setup_form(step_id, user_input, errors)
+
+    def _setup_form(self, step_id: str, values: dict, errors: dict | None = None):
+        fields = {} if step_id == "discovery_confirm" else {
+            vol.Optional("address", default=values.get("address", "")): TEXT,
+        }
         schema = vol.Schema({
-            vol.Optional("address", default=user_input.get("address", "")): TEXT,
+            **fields,
             vol.Optional("token"): PASSWORD,
             vol.Optional("web_token"): PASSWORD,
-            vol.Optional("hass_url", default=user_input.get("hass_url", "")): URL,
-            vol.Optional("name", default=user_input.get("name", "")): TEXT,
-            vol.Required("update_seconds", default=user_input.get("update_seconds", 30)): _seconds(10, 600),
+            vol.Optional("hass_url", default=values.get("hass_url", "")): URL,
+            vol.Optional("name", default=values.get("name", "")): TEXT,
+            vol.Required("update_seconds", default=values.get("update_seconds", 30)): _seconds(10, 600),
         })
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        placeholders = {"address": values.get("address", "")} if step_id == "discovery_confirm" else None
+        return self.async_show_form(
+            step_id=step_id, data_schema=schema, errors=errors or {}, description_placeholders=placeholders
+        )
 
     async def async_step_reauth(self, entry_data):
         return await self.async_step_reauth_confirm()

@@ -351,10 +351,10 @@
       "message": "Communication with the Nuki bridge or the Nuki Web API failed: {error}"
     },
     "action_failed": {
-      "message": "{name}: '{action}' failed after {attempts} attempt(s): {error}"
+      "message": "{name}: \"{action}\" failed after {attempts} attempt(s): {error}"
     },
     "action_auth_failed": {
-      "message": "{name}: '{action}' failed, the bridge rejected the API token. Re-authenticate the integration."
+      "message": "{name}: \"{action}\" failed, the bridge rejected the API token. Re-authenticate the integration."
     },
     "bridge_required": {
       "message": "This only works with a Nuki bridge, not with the Web API alone."
@@ -387,7 +387,7 @@
       "message": "No Nuki bridge is set up."
     },
     "open_single_device": {
-      "message": "'{action}' opens a door and is only allowed for a single lock or opener, not for several devices or the whole bridge."
+      "message": "\"{action}\" opens a door and is only allowed for a single lock or opener, not for several devices or the whole bridge."
     }
   }
 }

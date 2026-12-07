@@ -351,10 +351,10 @@
       "message": "Die Verbindung zur Nuki Bridge oder zur Nuki Web API ist fehlgeschlagen: {error}"
     },
     "action_failed": {
-      "message": "{name}: '{action}' ist nach {attempts} Versuch(en) fehlgeschlagen: {error}"
+      "message": "{name}: \"{action}\" ist nach {attempts} Versuch(en) fehlgeschlagen: {error}"
     },
     "action_auth_failed": {
-      "message": "{name}: '{action}' ist fehlgeschlagen, die Bridge hat das API-Token abgelehnt. Die Integration muss neu angemeldet werden."
+      "message": "{name}: \"{action}\" ist fehlgeschlagen, die Bridge hat das API-Token abgelehnt. Die Integration muss neu angemeldet werden."
     },
     "bridge_required": {
       "message": "Das geht nur mit einer Nuki Bridge, nicht allein über die Web API."
@@ -387,7 +387,7 @@
       "message": "Es ist keine Nuki Bridge eingerichtet."
     },
     "open_single_device": {
-      "message": "'{action}' öffnet eine Tür und ist nur für ein einzelnes Schloss oder einen einzelnen Opener erlaubt, nicht für mehrere Geräte oder die ganze Bridge."
+      "message": "\"{action}\" öffnet eine Tür und ist nur für ein einzelnes Schloss oder einen einzelnen Opener erlaubt, nicht für mehrere Geräte oder die ganze Bridge."
     }
   }
 }

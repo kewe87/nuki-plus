@@ -229,8 +229,17 @@ Probleme landen außerdem im Home-Assistant-Log (Stufe einstellbar) und, wenn ei
 ## Gut zu wissen
 
 - *Callback erreichbar* heißt: Home Assistant stellt die URL bereit. Ob die Bridge durchkommt (Firewall, VLAN), zeigt `last_push` nach der nächsten Änderung.
-- Die Bridge hält max. 3 Callbacks. nuki_ng fasst nur den eigenen an.
 - Keine sehr kurzen Abfrageintervalle – jede Anfrage blockiert die Bridge.
+- Ein später gekoppeltes Schloss oder ein Opener erscheint von selbst; ein entkoppeltes Gerät verschwindet nach 30 Minuten.
+
+## Bekannte Einschränkungen
+
+- **Max. 3 Callbacks pro Bridge.** nuki_ng braucht einen freien Platz für Push-Meldungen und fasst nur den eigenen an; sind alle drei belegt, meldet das eine Reparaturmeldung.
+- **Callbacks nur über HTTP.** Die Bridge kann keine HTTPS-Adressen aufrufen, Home Assistant muss im lokalen Netz per HTTP erreichbar sein.
+- **Öffnen wird für mehrere Geräte abgelehnt.** `open`, `lock_n_go_open` und `electric_strike_actuation` laufen nur für ein einzelnes Schloss oder einen einzelnen Opener, nie für mehrere Geräte oder die ganze Bridge.
+- **Web-API-Aktionen werden nur angenommen, nicht geprüft.** Ohne Bridge bestätigt der Nuki-Server nur, dass er den Befehl übernommen hat; ob das Schloss sich bewegt hat, zeigt die nächste Statusmeldung.
+- **Firmware-Updates lassen sich nicht starten.** Schlösser und Opener aktualisieren sich selbst (automatische Updates) oder über die Nuki-App; die Update-Entität zeigt nur, was neu ist.
+- **Kein Ziel per Bereich, Etage oder Label** für die nuki_ng-Aktionen: Geräte oder Entitäten direkt auswählen.
 
 ## Anwendungsfälle
 

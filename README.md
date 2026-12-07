@@ -230,8 +230,17 @@ Problems also go to the Home Assistant log (level adjustable) and, if switched o
 ## Good to know
 
 - *Callback reachable* means Home Assistant serves the URL. Whether the bridge gets through (firewall, VLAN) shows in `last_push` after the next change.
-- The bridge holds max. 3 callbacks. nuki_ng only touches its own.
 - Avoid very short polling intervals – every request blocks the bridge.
+- A lock or opener paired later shows up by itself; one that is unpaired disappears after 30 minutes.
+
+## Known limitations
+
+- **Max. 3 callbacks per bridge.** nuki_ng needs one free slot for push updates and only touches its own; if all three are used, a repair notice says so.
+- **Callbacks work over HTTP only.** The bridge cannot call HTTPS URLs, so Home Assistant has to be reachable over plain HTTP in the local network.
+- **Opening is refused for several devices at once.** `open`, `lock_n_go_open` and `electric_strike_actuation` only run for a single lock or opener, never for several devices or the whole bridge.
+- **Web API actions are only accepted, not verified.** Without a bridge the Nuki server only confirms that it took the command; whether the lock really moved shows with the next state update.
+- **Firmware updates cannot be started.** Locks and openers update themselves (automatic updates) or through the Nuki app; the update entity only shows what is new.
+- **No targeting by area, floor or label** for the nuki_ng actions: pick the devices or entities directly.
 
 ## Use cases
 

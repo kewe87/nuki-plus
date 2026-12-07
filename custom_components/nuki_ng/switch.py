@@ -8,6 +8,9 @@ from .states import LockModes
 
 _LOGGER = logging.getLogger(__name__)
 
+# The coordinator already queues every bridge request, so entities need no limit of their own.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass,

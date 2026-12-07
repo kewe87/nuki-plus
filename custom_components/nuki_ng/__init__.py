@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import re
 
+import asyncio
 import logging
 import secrets
 
 import voluptuous as vol
 
+from homeassistant.components import webhook
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
@@ -17,10 +19,21 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .constants import CONF_WEBHOOK_ID, DOMAIN, OPEN_ACTIONS, PLATFORMS
-from .nuki import ALL_ACTIONS, NukiActionFailed, NukiCoordinator, redact
+from .constants import AUTH_AUTO, CONF_AUTH_MODE, CONF_WEBHOOK_ID, DOMAIN, OPEN_ACTIONS, PLATFORMS
+from .nuki import (
+    ALL_ACTIONS,
+    LEGACY_HOOK_PREFIX,
+    NukiActionFailed,
+    NukiCoordinator,
+    NukiInterface,
+    redact,
+)
+
+# Deleting an entry must not hang on an unreachable bridge.
+REMOVE_TIMEOUT = 15
 
 TO_REDACT = {"token", "web_token", CONF_WEBHOOK_ID}
 
@@ -116,6 +129,36 @@ async def async_unload_entry(hass: HomeAssistant, entry):
         await coordinator.unload()
         entry.runtime_data = None
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove our own callback from the bridge and the stored diagnostics.
+
+    Best effort: an unreachable bridge never blocks deleting the entry.
+    Callbacks of other systems are never touched.
+    """
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.health").async_remove()
+    data = {**entry.data, **entry.options}
+    hook_id = data.get(CONF_WEBHOOK_ID)
+    api = NukiInterface(
+        hass,
+        bridge=data.get("address"),
+        token=data.get("token"),
+        auth_mode=data.get(CONF_AUTH_MODE, AUTH_AUTO),
+    )
+    if not api.can_bridge() or not hook_id:
+        return
+    own = (webhook.async_generate_path(hook_id), webhook.async_generate_path(f"{LEGACY_HOOK_PREFIX}{entry.entry_id}"))
+    try:
+        async with asyncio.timeout(REMOVE_TIMEOUT):
+            if api.auth_mode == AUTH_AUTO:
+                await api.resolve_auth()
+            for item in await api.bridge_callbacks():
+                if str(item["url"]).endswith(own):
+                    await api.bridge_remove_callback(item["url"])
+                    _LOGGER.info("Removed the callback of %s from the bridge", entry.title)
+    except (HomeAssistantError, TimeoutError) as err:
+        _LOGGER.info("Could not remove the callback from the bridge: %s", redact(err))
 
 
 def _coordinators(hass: HomeAssistant):

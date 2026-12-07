@@ -161,3 +161,37 @@ async def test_webhook_handler_is_registered_local_only(hass, fake, entry):
     assert info.local_only is True
     assert info.allowed_methods == {"POST", "HEAD"}
     webhook.async_unregister(hass, HOOK_ID)
+
+
+async def test_deleting_the_entry_removes_only_our_callback(hass, fake, entry, hass_storage):
+    legacy = f"http://old:8123/api/webhook/nuki_ng_bridge_hook_{entry.entry_id}"
+    fake.callbacks += [{"id": 7, "url": "http://other-system/cb"}, {"id": 8, "url": legacy}]
+    await entry.runtime_data.action(LOCK_ID, "unlock")  # something for the health store
+    await hass.async_block_till_done()
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert fake.callbacks == [{"id": 7, "url": "http://other-system/cb"}]
+    assert f"nuki_ng.{entry.entry_id}.health" not in hass_storage
+
+
+async def test_deleting_works_with_an_unreachable_bridge(hass, fake, entry, caplog):
+    await hass.config_entries.async_unload(entry.entry_id)
+    fake.queue("/info", connect_error())
+    assert (await hass.config_entries.async_remove(entry.entry_id))["require_restart"] is False
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+    assert "Could not remove the callback from the bridge" in caplog.text
+
+
+async def test_deleting_a_web_only_entry_does_not_ask_a_bridge(hass, fake):
+    entry = await setup_entry(hass, data={"address": "", "token": ""}, unique_id=None)
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert not fake.requests("/callback/list")
+
+
+async def test_deleting_with_a_fixed_token_kind(hass, fake):
+    fake.auth_modes = {"hashed"}
+    entry = await setup_entry(hass, options={"auth_mode": "hashed"})
+    await hass.config_entries.async_unload(entry.entry_id)
+    fake.callbacks.append({"id": 5, "url": f"http://somewhere{'/api/webhook/' + HOOK_ID}"})
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert fake.callbacks == []

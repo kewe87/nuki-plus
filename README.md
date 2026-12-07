@@ -123,6 +123,15 @@ Bridge only, Web API only (Smart Lock 3.0 Pro and newer) or both.
   - *Logbook entries* – on. Every command and every Bluetooth problem in the logbook.
   - *Repair notice* – on. Shown while the bridge is clearly unstable.
 
+## Supported devices
+
+- **Nuki Smart Lock**, every generation, through a Nuki Bridge with the HTTP API switched on
+- **Nuki Smart Lock 3.0 Pro and newer** also without a bridge, through the Nuki Web API
+- **Nuki Opener** through a Nuki Bridge
+- **Keypad** and **Door Sensor** are no devices of their own: their battery and door state show up on the lock they belong to
+
+Hardware bridges and the software bridge of a Smart Lock can both be used, as long as they offer the HTTP API.
+
 ## Actions
 
 ### Lock entity
@@ -223,6 +232,29 @@ Problems also go to the Home Assistant log (level adjustable) and, if switched o
 - *Callback reachable* means Home Assistant serves the URL. Whether the bridge gets through (firewall, VLAN) shows in `last_push` after the next change.
 - The bridge holds max. 3 callbacks. nuki_ng only touches its own.
 - Avoid very short polling intervals – every request blocks the bridge.
+
+## Use cases
+
+- **Doorbell to the phone:** the Opener's doorbell event triggers an automation that sends a push with the camera picture.
+- **Lock at night:** lock all doors at 23:00 and get told if one of them did not confirm (use the result of `nuki_ng.execute_action`).
+- **Open for a delivery:** buzz the building door from a dashboard button with confirmation, see the tip above.
+- **Watch the bridge:** a notification when *Health* turns to `problem`, for example when the power supply starts to fail.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.nuki_front_door_doorbell
+actions:
+  - action: notify.notify
+    data:
+      message: Someone rang the doorbell.
+```
+
+## Removal
+
+1. *Settings → Devices & services → Nuki Lock*, *⋮ → Delete* on every entry. nuki_ng removes its own callback from the bridge; other callbacks stay.
+2. In HACS, open **Nuki Lock** and choose *⋮ → Remove*, then restart Home Assistant.
+3. Optional: switch off the HTTP API of the bridge in the Nuki app if nothing else uses it.
 
 ## Like nuki_ng?
 

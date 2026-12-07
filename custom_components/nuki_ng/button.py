@@ -1,8 +1,14 @@
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.helpers.entity import EntityCategory
 
 import logging
 
+from .nuki import NukiConfigEntry, NukiCoordinator
 from . import NukiBridge, async_add_new_entities
 
 _LOGGER = logging.getLogger(__name__)
@@ -11,11 +17,13 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(
+    hass: HomeAssistant, entry: NukiConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     coordinator = entry.runtime_data
 
-    def build():
-        entities = []
+    def build() -> list[Entity]:
+        entities: list[Entity] = []
 
         entities.append(NukiCheckupButton(coordinator))
         if coordinator.api.can_bridge():
@@ -24,12 +32,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return entities
 
     async_add_new_entities(hass, entry, async_add_entities, build)
-    return True
 
 class NukiBridgeRestartButton(NukiBridge, ButtonEntity):
     """Defines a Bridge restart button."""
 
-    def __init__(self, coordinator):
+    def __init__(self, coordinator: NukiCoordinator) -> None:
         super().__init__(coordinator)
         self.set_id("reboot")
         self.set_name("Reboot")
@@ -42,7 +49,7 @@ class NukiBridgeRestartButton(NukiBridge, ButtonEntity):
 class NukiBridgeFWUpdateButton(NukiBridge, ButtonEntity):
     """Defines a Bridge update button."""
 
-    def __init__(self, coordinator):
+    def __init__(self, coordinator: NukiCoordinator) -> None:
         super().__init__(coordinator)
         self.set_id("fw_update")
         self.set_name("Firmware Update")
@@ -56,7 +63,7 @@ class NukiBridgeFWUpdateButton(NukiBridge, ButtonEntity):
 class NukiCheckupButton(NukiBridge, ButtonEntity):
     """Runs every check and shows the result as a notification."""
 
-    def __init__(self, coordinator):
+    def __init__(self, coordinator: NukiCoordinator) -> None:
         super().__init__(coordinator)
         self.set_id("checkup")
         self.set_name("Check-up")

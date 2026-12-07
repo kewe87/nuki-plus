@@ -1,6 +1,9 @@
 """Logbook texts for commands and Bluetooth problems."""
 
-from homeassistant.core import callback
+from collections.abc import Callable, Mapping
+from typing import Any
+
+from homeassistant.core import Event, HomeAssistant, callback
 
 from .constants import DOMAIN, EVENT_ACTION, EVENT_PROBLEM
 
@@ -13,10 +16,13 @@ _KINDS = {
 
 
 @callback
-def async_describe_events(hass, async_describe_event):
+def async_describe_events(
+    hass: HomeAssistant,
+    async_describe_event: Callable[[str, str, Callable[[Event], dict[str, str]]], None],
+) -> None:
     @callback
-    def describe_action(event):
-        data = event.data
+    def describe_action(event: Event) -> dict[str, str]:
+        data: Mapping[str, Any] = event.data
         tries = data.get("attempts", 1)
         if data.get("success"):
             text = f"{data.get('action')}: done in {data.get('seconds')} s"
@@ -27,10 +33,10 @@ def async_describe_events(hass, async_describe_event):
         return {"name": f"Nuki {data.get('device')}", "message": text}
 
     @callback
-    def describe_problem(event):
-        data = event.data
-        text = _KINDS.get(data.get("kind"), str(data.get("kind"))).format(count=data.get("count", 1))
-        name = data.get("device") or "Bridge"
+    def describe_problem(event: Event) -> dict[str, str]:
+        data: Mapping[str, Any] = event.data
+        text = _KINDS.get(str(data.get("kind")), str(data.get("kind"))).format(count=data.get("count", 1))
+        name = str(data.get("device") or "Bridge")
         return {"name": name if name.startswith("Nuki") else f"Nuki {name}", "message": text}
 
     async_describe_event(DOMAIN, EVENT_ACTION, describe_action)

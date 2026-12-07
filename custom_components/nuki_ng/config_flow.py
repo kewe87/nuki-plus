@@ -3,11 +3,14 @@ from __future__ import annotations
 import ipaddress
 import logging
 import secrets
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.core import callback
+from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import AbortFlow, section
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import (
@@ -43,10 +46,9 @@ from .constants import (
     DEFAULT_ACTION_RETRIES,
     DOMAIN,
 )
-try:
+if TYPE_CHECKING:
+    # Only an annotation; it lives in homeassistant.components.dhcp before HA 2025.2.
     from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
-except ImportError:  # pragma: no cover - HA < 2025.2
-    from homeassistant.components.dhcp import DhcpServiceInfo
 
 from .nuki import NukiAuthError, NukiError, NukiInterface, redact
 
@@ -57,7 +59,7 @@ TEXT = TextSelector()
 URL = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
 
 
-def _seconds(minimum, maximum):
+def _seconds(minimum: int, maximum: int) -> NumberSelector:
     return NumberSelector(
         NumberSelectorConfig(min=minimum, max=maximum, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="s")
     )
@@ -77,7 +79,7 @@ def _moved_address(address: str, ip: str) -> str | None:
     return new if new != address else None
 
 
-async def _validate(hass, config: dict) -> tuple[str | None, str | None, str | None]:
+async def _validate(hass: HomeAssistant, config: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
     """Check the credentials. Returns (title, unique_id, error)."""
     nuki = NukiInterface(
         hass,
@@ -123,7 +125,7 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return ""
         return url if url.lower().startswith("http://") else ""
 
-    async def async_step_user(self, user_input=None):
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is None:
             return self._setup_form("user", {
                 "address": await NukiInterface(self.hass).discover_bridge(),
@@ -131,7 +133,7 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             })
         return await self._async_setup("user", user_input)
 
-    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo):
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
         """A Nuki bridge (host name nuki_bridge_<hardware id in hex>) showed up on the network."""
         try:
             hardware_id = int(discovery_info.hostname.lower().removeprefix("nuki_bridge_"), 16)
@@ -147,13 +149,13 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self.context["title_placeholders"] = {"name": f"Nuki Bridge {hardware_id:X}"}
         return await self.async_step_discovery_confirm()
 
-    async def async_step_discovery_confirm(self, user_input=None):
+    async def async_step_discovery_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is None:
             return self._setup_form("discovery_confirm", {"address": self._discovered, "hass_url": self._hass_url()})
         return await self._async_setup("discovery_confirm", {"address": self._discovered, **user_input})
 
-    async def _async_setup(self, step_id: str, user_input: dict):
-        errors = {}
+    async def _async_setup(self, step_id: str, user_input: dict[str, Any]) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         hass_url = (user_input.get("hass_url") or "").strip().rstrip("/")
         if not user_input.get("token") and not user_input.get("web_token"):
             errors["base"] = "no_token"
@@ -187,8 +189,10 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
         return self._setup_form(step_id, user_input, errors)
 
-    def _setup_form(self, step_id: str, values: dict, errors: dict | None = None):
-        fields = {} if step_id == "discovery_confirm" else {
+    def _setup_form(
+        self, step_id: str, values: dict[str, Any], errors: dict[str, str] | None = None
+    ) -> ConfigFlowResult:
+        fields: dict[Any, Any] = {} if step_id == "discovery_confirm" else {
             vol.Optional("address", default=values.get("address", "")): TEXT,
         }
         schema = vol.Schema({
@@ -201,15 +205,18 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         })
         placeholders = {"address": values.get("address", "")} if step_id == "discovery_confirm" else None
         return self.async_show_form(
-            step_id=step_id, data_schema=schema, errors=errors or {}, description_placeholders=placeholders
+            step_id=step_id,
+            data_schema=schema,  # type: ignore[arg-type]  # voluptuous schema, HA 2026 annotates probatio
+            errors=errors or {},
+            description_placeholders=placeholders,
         )
 
-    async def async_step_reauth(self, entry_data):
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
 
-    async def async_step_reauth_confirm(self, user_input=None):
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         entry = self._get_reauth_entry()
-        errors = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             config = {**entry.data, **entry.options}
             if user_input.get("token"):
@@ -234,15 +241,15 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         })
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=schema,
+            data_schema=schema,  # type: ignore[arg-type]  # voluptuous schema, HA 2026 annotates probatio
             errors=errors,
             description_placeholders={"name": entry.title},
         )
 
-    async def async_step_reconfigure(self, user_input=None):
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Change the bridge address and the tokens of an entry."""
         entry = self._get_reconfigure_entry()
-        errors = {}
+        errors: dict[str, str] = {}
         address = entry.data.get("address", "")
         if user_input is not None:
             address = (user_input.get("address") or "").strip()
@@ -276,12 +283,12 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         })
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=schema,
+            data_schema=schema,  # type: ignore[arg-type]  # voluptuous schema, HA 2026 annotates probatio
             errors=errors,
             description_placeholders={"name": entry.title},
         )
 
-    async def _abort_if_other_bridge(self, entry, unique_id: str | None) -> None:
+    async def _abort_if_other_bridge(self, entry: ConfigEntry, unique_id: str | None) -> None:
         """Abort when the token or address belongs to another bridge than the entry."""
         if not unique_id:
             return
@@ -297,19 +304,22 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlowHandler:
         return OptionsFlowHandler()
 
 
 # Reloads the entry when the options change (HA >= 2025.8, older versions use an update listener).
-_OptionsFlow = getattr(config_entries, "OptionsFlowWithReload", config_entries.OptionsFlow)
+if TYPE_CHECKING:
+    _OptionsFlow = config_entries.OptionsFlowWithReload
+else:
+    _OptionsFlow = getattr(config_entries, "OptionsFlowWithReload", config_entries.OptionsFlow)
 
 
 class OptionsFlowHandler(_OptionsFlow):
 
-    async def async_step_init(self, user_input=None):
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         current = {**self.config_entry.data, **self.config_entry.options}
-        errors = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             # An emptied optional field is not submitted at all: treat it as
             # "detect automatically" instead of keeping the old value.
@@ -349,7 +359,7 @@ class OptionsFlowHandler(_OptionsFlow):
                 default=bool(current.get(CONF_FIRMWARE_CHECK, DEFAULT_FIRMWARE_CHECK)),
             ): BooleanSelector(),
             vol.Required("diagnostics"): section(
-                vol.Schema({
+                vol.Schema({  # type: ignore[arg-type]  # voluptuous schema, HA 2026 annotates probatio
                     vol.Required(CONF_WATCH_LOG, default=bool(current.get(CONF_WATCH_LOG, DEFAULT_WATCH_LOG))): BooleanSelector(),
                     vol.Required(
                         CONF_PROBLEM_LOG_LEVEL,
@@ -367,10 +377,14 @@ class OptionsFlowHandler(_OptionsFlow):
                 {"collapsed": True},
             ),
         })
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=schema,  # type: ignore[arg-type]  # voluptuous schema, HA 2026 annotates probatio
+            errors=errors,
+        )
 
 
-def _diagnostics(values: dict, current: dict) -> dict:
+def _diagnostics(values: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
     """The diagnostics section, stored flat next to the other options."""
     defaults = {
         CONF_WATCH_LOG: DEFAULT_WATCH_LOG,

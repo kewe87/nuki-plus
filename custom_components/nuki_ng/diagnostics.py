@@ -1,4 +1,9 @@
+from typing import Any
+
 from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.core import HomeAssistant
+
+from .nuki import NukiConfigEntry
 
 TO_REDACT = {
     "token", "web_token", "webhook_id", "web_auth", "hass_url", "callback_url", "url",
@@ -6,7 +11,7 @@ TO_REDACT = {
 }
 
 
-async def async_get_config_entry_diagnostics(hass, entry):
+async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: NukiConfigEntry) -> dict[str, Any]:
     coordinator = entry.runtime_data
     return {
         "config": async_redact_data({**entry.data, **entry.options}, TO_REDACT),

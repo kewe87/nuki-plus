@@ -1,15 +1,16 @@
 from __future__ import annotations
 from enum import Enum
 from functools import lru_cache
+from typing import Self
 
 
 class BaseStates(Enum):
     @lru_cache
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name.lower().replace("_", " ").replace("and", "&").title()
 
     @classmethod
-    def parse(cls, value):
+    def parse(cls, value: object) -> Self | None:
         """Member for value, None for unknown values (e.g. opener 253)."""
         try:
             return cls(value)

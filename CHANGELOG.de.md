@@ -2,6 +2,20 @@
 
 # Änderungsprotokoll
 
+## Unveröffentlicht
+
+- **Neuer Name: Nuki+** (früher nuki_ng). Dieselbe Integration, dieselbe Domain, dieselben Entitäts-IDs und Aktionen – nichts zu tun.
+- **Bridges werden per DHCP gefunden.** Eine neue Bridge im Netz wird mit eingetragener Adresse zur Einrichtung angeboten; eine eingerichtete Bridge mit neuer IP-Adresse wird von selbst aktualisiert (ein Hostname bleibt unverändert).
+- **Adresse und Tokens ändern**, ohne den Eintrag zu löschen: *⋮ → Neu konfigurieren*. Token oder Adresse einer anderen Bridge werden abgelehnt.
+- **Neue Geräte ohne Neuladen:** ein später gekoppeltes Schloss oder ein Opener, eine neue Berechtigung oder eine neu gemeldete Funktion bekommt sofort ihre Entitäten. Ein Gerät, das die Bridge nicht mehr meldet, wird nach 30 Minuten entfernt.
+- **Beim Löschen des Eintrags wird sein Callback** von der Bridge entfernt (nur der eigene, andere bleiben). Eine nicht erreichbare Bridge hält das Löschen nicht auf.
+- **Fehlermeldungen auf Deutsch und Englisch** für fehlgeschlagene Befehle, fehlende Bridges und falsche Ziele.
+- Symbole stehen in `icons.json`: Berechtigungen bekommen ein Symbol nach Art (App, Bridge, Fob, Keypad, Code), Gesundheit und Daueröffnung nach Zustand, und jede Aktion hat ein Symbol.
+- README: Abschnitt *Bekannte Einschränkungen*.
+- Behoben: Die Neuanmeldung wäre ab Home Assistant 2026.12 fehlgeschlagen (Update-Listener neben dem Neuladen); Optionen laden jetzt über den Options-Dialog neu.
+- Entitäten begrenzen parallele Updates nicht mehr (der Coordinator reiht jede Bridge-Anfrage ein).
+- Testsuite gegen eine simulierte Bridge und Web API (99 % Abdeckung), Typprüfung mit mypy (strict) im GitHub-Workflow.
+
 ## 0.7.5 – 28.11.2026
 
 - **Diagnose** für alle, die wissen wollen, warum eine Tür langsam ist oder nicht aufgeht:

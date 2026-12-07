@@ -25,9 +25,11 @@ import re
 import secrets
 import socket
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
 import aiohttp
@@ -35,7 +37,7 @@ from aiohttp import web
 from nacl.secret import SecretBox
 
 from homeassistant.components import persistent_notification, webhook
-from homeassistant.core import CALLBACK_TYPE, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -74,6 +76,15 @@ from .constants import (
 )
 from . import firmware, health
 from .health import ActionRecord, ActionStats, BridgeLog, Check
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+
+# A JSON object from the bridge or the web API.
+type JsonDict = dict[str, Any]
+# Devices are keyed by their Nuki id (bridge) or smartlock id (web API).
+type Devices = dict[int, JsonDict]
+type NukiConfigEntry = ConfigEntry[NukiCoordinator]
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -154,8 +165,8 @@ ALL_ACTIONS = tuple(BRIDGE_ACTIONS)
 OPENED_STATES = (5, 7)
 
 # Fields accepted from a bridge callback and their types/ranges.
-_INT = (int,)
-CALLBACK_FIELDS = {
+_INT: tuple[type, ...] = (int,)
+CALLBACK_FIELDS: dict[str, tuple[tuple[type, ...], int | None, int | None]] = {
     "mode": (_INT, 0, 255),
     "state": (_INT, 0, 255),
     "batteryChargeState": (_INT, 0, 100),
@@ -226,7 +237,7 @@ class ActionResult:
 _REDACT_RE = re.compile(r"(token|ctoken|nonce|hash|rnr|ts)=[^&\s]+")
 
 
-def redact(text) -> str:
+def redact(text: object) -> str:
     return _REDACT_RE.sub(r"\1=***", str(text))
 
 
@@ -242,13 +253,13 @@ def parse_bridge_address(address: str) -> tuple[str, int]:
 class NukiInterface:
     def __init__(
         self,
-        hass,
+        hass: HomeAssistant,
         *,
         bridge: str | None = None,
         token: str | None = None,
         web_token: str | None = None,
         auth_mode: str = AUTH_AUTO,
-    ):
+    ) -> None:
         self.hass = hass
         self.bridge = bridge
         self.host, self.port = parse_bridge_address(bridge or "")
@@ -263,7 +274,9 @@ class NukiInterface:
 
     # ---- HTTP ---------------------------------------------------------
 
-    async def _http(self, method: str, url: str, *, timeout: float, headers=None, json_body=None):
+    async def _http(
+        self, method: str, url: str, *, timeout: float, headers: dict[str, str] | None = None, json_body: Any = None
+    ) -> Any:
         session = async_get_clientsession(self.hass)
         try:
             async with session.request(
@@ -309,8 +322,8 @@ class NukiInterface:
 
     # ---- Bridge -------------------------------------------------------
 
-    def _auth_params(self, mode: str) -> dict:
-        if mode == AUTH_PLAIN:
+    def _auth_params(self, mode: str) -> dict[str, Any]:
+        if mode == AUTH_PLAIN or self._box is None:
             return {"token": self.token}
         ts = datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         rnr = secrets.randbelow(65536)
@@ -321,14 +334,14 @@ class NukiInterface:
         ctoken = self._box.encrypt(f"{ts},{rnr}".encode("utf-8"), nonce).ciphertext
         return {"ctoken": ctoken.hex(), "nonce": nonce.hex()}
 
-    def bridge_url(self, path: str, extra=None, mode: str | None = None) -> str:
+    def bridge_url(self, path: str, extra: dict[str, Any] | None = None, mode: str | None = None) -> str:
         params = dict(extra or {})
         params.update(self._auth_params(mode or self.active_auth))
         return f"http://{self.host}:{self.port}{path}?{urlencode(params)}"
 
     async def bridge_request(
-        self, path: str, extra=None, timeout: float = BRIDGE_TIMEOUT, mode: str | None = None
-    ):
+        self, path: str, extra: dict[str, Any] | None = None, timeout: float = BRIDGE_TIMEOUT, mode: str | None = None
+    ) -> Any:
         """Serialized bridge request; HTTP 503 (busy) is retried."""
         async with self._bridge_lock:
             for attempt in range(BRIDGE_BUSY_RETRIES + 1):
@@ -346,19 +359,20 @@ class NukiInterface:
                     await asyncio.sleep(BRIDGE_BUSY_WAIT * (attempt + 1))
                 finally:
                     self._last_bridge_request = time.monotonic()
+        raise AssertionError("unreachable")  # pragma: no cover - the loop returns or raises
 
-    async def resolve_auth(self) -> dict:
+    async def resolve_auth(self) -> JsonDict:
         """Find a working authentication mode and return /info.
 
         "auto" prefers the encrypted token and falls back to the deprecated
         hashed token, then to the plain token (old firmware or clock skew).
         """
         if self.auth_mode != AUTH_AUTO:
-            return await self.bridge_request("/info", mode=self.auth_mode)
-        last_err = None
+            return await self.bridge_info(mode=self.auth_mode)
+        last_err: NukiAuthError | None = None
         for mode in (AUTH_ENCRYPTED, AUTH_HASHED, AUTH_PLAIN):
             try:
-                info = await self.bridge_request("/info", mode=mode)
+                info = await self.bridge_info(mode=mode)
             except NukiAuthError as err:
                 last_err = err
                 continue
@@ -372,9 +386,10 @@ class NukiInterface:
                 )
             self.active_auth = mode
             return info
+        assert last_err is not None
         raise last_err
 
-    async def bridge_list(self) -> dict:
+    async def bridge_list(self) -> Devices:
         data = await self.bridge_request("/list")
         if not isinstance(data, list):
             raise NukiError(f"Unexpected /list response: {redact(data)}")
@@ -384,26 +399,26 @@ class NukiInterface:
             if isinstance(item, dict) and isinstance(item.get("nukiId"), int)
         }
 
-    async def bridge_info(self, timeout: float = BRIDGE_TIMEOUT):
-        data = await self.bridge_request("/info", timeout=timeout)
+    async def bridge_info(self, timeout: float = BRIDGE_TIMEOUT, mode: str | None = None) -> JsonDict:
+        data = await self.bridge_request("/info", timeout=timeout, mode=mode)
         if not isinstance(data, dict):
             raise NukiError(f"Unexpected /info response: {redact(data)}")
         return data
 
-    async def bridge_log(self, count: int) -> list:
+    async def bridge_log(self, count: int) -> list[Any]:
         """The newest entries of the bridge log. Keep count small (see LOG_READ_COUNT)."""
         data = await self.bridge_request("/log", {"count": int(count)})
         if not isinstance(data, list):
             raise NukiError(f"Unexpected /log response: {redact(data)}")
         return data
 
-    async def bridge_reboot(self):
+    async def bridge_reboot(self) -> Any:
         return await self.bridge_request("/reboot")
 
-    async def bridge_fwupdate(self):
+    async def bridge_fwupdate(self) -> Any:
         return await self.bridge_request("/fwupdate")
 
-    async def bridge_lock_action(self, dev_id: int, action: str, device_type):
+    async def bridge_lock_action(self, dev_id: int, action: str, device_type: int | None) -> JsonDict:
         if action not in BRIDGE_ACTIONS:
             raise NukiError(f"Unknown action: {action}", key="unknown_action", action=action)
         result = await self.bridge_request(
@@ -416,12 +431,12 @@ class NukiInterface:
             raise NukiActionFailed(f"Bridge reported failure for '{action}': {redact(result)}", key="communication")
         return result
 
-    async def bridge_callbacks(self) -> list:
+    async def bridge_callbacks(self) -> list[JsonDict]:
         callbacks = await self.bridge_request("/callback/list")
         items = callbacks.get("callbacks", []) if isinstance(callbacks, dict) else []
         return [item for item in items if isinstance(item, dict) and "url" in item]
 
-    async def _bridge_remove_callback_id(self, callback_id):
+    async def _bridge_remove_callback_id(self, callback_id: int) -> None:
         result = await self.bridge_request("/callback/remove", {"id": callback_id})
         if isinstance(result, dict) and result.get("success") is False:
             raise NukiError(f"Removing callback failed: {result.get('message')}")
@@ -433,7 +448,7 @@ class NukiInterface:
                 return True
         return False
 
-    async def bridge_ensure_callback(self, callback_url: str, is_ours) -> list:
+    async def bridge_ensure_callback(self, callback_url: str, is_ours: Callable[[str], bool]) -> list[JsonDict]:
         """Register our callback once; remove only our own stale entries.
 
         Callbacks of other systems are never touched. Returns the list.
@@ -459,10 +474,10 @@ class NukiInterface:
 
     # ---- Web API ------------------------------------------------------
 
-    def web_url(self, path):
+    def web_url(self, path: str) -> str:
         return f"https://api.nuki.io{path}"
 
-    async def web_request(self, method: str, path: str, json_body=None):
+    async def web_request(self, method: str, path: str, json_body: Any = None) -> Any:
         return await self._http(
             method,
             self.web_url(path),
@@ -471,22 +486,22 @@ class NukiInterface:
             json_body=json_body,
         )
 
-    def can_web(self):
+    def can_web(self) -> bool:
         return bool(self.web_token)
 
-    def can_bridge(self):
+    def can_bridge(self) -> bool:
         return bool(self.token and self.host)
 
-    async def web_lock_action(self, dev_id, action: str):
+    async def web_lock_action(self, dev_id: int, action: str) -> None:
         if action not in WEB_ACTIONS:
             raise NukiError(f"Unknown action: {action}", key="unknown_action", action=action)
         await self.web_request("POST", f"/smartlock/{dev_id}/action", dict(action=WEB_ACTIONS[action]))
 
-    async def _web_log(self, dev_id) -> list:
+    async def _web_log(self, dev_id: int) -> list[Any]:
         response = await self.web_request("GET", f"/smartlock/{dev_id}/log?limit=20")
         return response if isinstance(response, list) else []
 
-    async def web_get_logs(self, dev_id) -> tuple[dict, dict]:
+    async def web_get_logs(self, dev_id: int) -> tuple[JsonDict, JsonDict]:
         """Last log entry and last unlock entry from a single request."""
         lock_actions = {1: "unlock", 2: "lock", 3: "unlatch", 4: "lock_n_go", 5: "lock_n_go_unlatch"}
         opener_actions = {
@@ -497,7 +512,8 @@ class NukiInterface:
             7: "deactivate_continuous_mode",
         }
         unlock_actions = {1: "unlock", 3: "unlatch", 5: "lock_n_go_unlatch"}
-        last_log, last_unlock = {}, {}
+        last_log: JsonDict = {}
+        last_unlock: JsonDict = {}
         for item in await self._web_log(dev_id):
             if not isinstance(item, dict) or not item.get("date"):
                 continue
@@ -518,14 +534,14 @@ class NukiInterface:
                 break
         return last_log, last_unlock
 
-    async def web_list_all_auths(self, dev_id):
+    async def web_list_all_auths(self, dev_id: int) -> dict[Any, JsonDict]:
         response = await self.web_request("GET", f"/smartlock/{dev_id}/auth")
         if not isinstance(response, list):
             return {}
         return {item["id"]: item for item in response if isinstance(item, dict) and "id" in item}
 
-    async def web_list(self):
-        door_state_map = {
+    async def web_list(self) -> Devices:
+        door_state_map: dict[Any, str] = {
             1: "deactivated",
             2: "door closed",
             3: "door opened",
@@ -535,7 +551,7 @@ class NukiInterface:
             240: "removed",
             255: "unknown",
         }
-        lock_state_map = {
+        lock_state_map: dict[Any, str] = {
             0: "uncalibrated",
             1: "locked",
             2: "unlocking",
@@ -547,7 +563,7 @@ class NukiInterface:
             254: "motor blocked",
             255: "undefined",
         }
-        opener_state_map = {
+        opener_state_map: dict[Any, str] = {
             0: "untrained",
             1: "online",
             3: "ring to open active",
@@ -557,15 +573,18 @@ class NukiInterface:
             255: "undefined",
         }
         resp = await self.web_request("GET", "/smartlock")
-        result = dict()
+        result: Devices = {}
         for item in resp if isinstance(resp, list) else []:
             if not isinstance(item, dict) or item.get("type") not in WEB_DEVICE_TYPES:
                 continue
+            smartlock_id = item.get("smartlockId")
+            if not isinstance(smartlock_id, int):
+                continue
             state = item.get("state") or {}
             states = opener_state_map if item.get("type") in OPENER_DEVICE_TYPES else lock_state_map
-            result[item.get("smartlockId")] = {
+            result[smartlock_id] = {
                 "deviceType": item.get("type"),
-                "nukiId": item.get("smartlockId"),
+                "nukiId": smartlock_id,
                 "web": True,
                 "name": item.get("name"),
                 "firmwareVersion": str(item.get("firmwareVersion")),
@@ -587,10 +606,10 @@ class NukiInterface:
             }
         return result
 
-    async def web_update_auth(self, dev_id, auth_id: str, changes: dict):
+    async def web_update_auth(self, dev_id: int, auth_id: str, changes: JsonDict) -> None:
         await self.web_request("POST", f"/smartlock/{dev_id}/auth/{auth_id}", changes)
 
-    async def web_update_config(self, dev_id, name: str, changes: dict) -> dict:
+    async def web_update_config(self, dev_id: int, name: str, changes: JsonDict) -> JsonDict:
         """Read the current config, apply the changes and write it back.
 
         Reading first avoids writing back stale values that were changed in
@@ -607,7 +626,7 @@ class NukiInterface:
         section = current.get(name) if isinstance(current, dict) else None
         if not isinstance(section, dict):
             raise NukiError(f"Config section {name} not available")
-        updated = copy.deepcopy(section)
+        updated: JsonDict = copy.deepcopy(section)
         updated.update(changes)
         await self.web_request("POST", f"/smartlock/{dev_id}" + mapping[name], updated)
         return updated
@@ -617,9 +636,9 @@ class CallbackSlotsFull(NukiError):
     """All callback slots of the bridge are used by other systems."""
 
 
-def _clean_callback(body: dict) -> dict:
+def _clean_callback(body: JsonDict) -> JsonDict:
     """Keep only known callback fields with valid types and ranges."""
-    clean = {}
+    clean: JsonDict = {}
     for key, (types, low, high) in CALLBACK_FIELDS.items():
         if key not in body:
             continue
@@ -627,12 +646,12 @@ def _clean_callback(body: dict) -> dict:
         if types == _INT:
             if isinstance(value, bool) or not isinstance(value, int):
                 continue
-            if not low <= value <= high:
+            if low is not None and high is not None and not low <= value <= high:
                 continue
         elif not isinstance(value, types):
             continue
         elif isinstance(value, str):
-            if len(value) > high:
+            if high is not None and len(value) > high:
                 continue
             if key == "ringactionTimestamp" and dt_util.parse_datetime(value) is None:
                 continue
@@ -640,8 +659,10 @@ def _clean_callback(body: dict) -> dict:
     return clean
 
 
-class NukiCoordinator(DataUpdateCoordinator):
-    def __init__(self, hass, entry, config: dict):
+class NukiCoordinator(DataUpdateCoordinator[JsonDict]):
+    config_entry: NukiConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: NukiConfigEntry, config: JsonDict) -> None:
         self.entry = entry
         self.api = NukiInterface(
             hass,
@@ -661,15 +682,15 @@ class NukiCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(seconds=self._update_seconds),
         )
 
-        self.hook_id = config[CONF_WEBHOOK_ID]
+        self.hook_id: str = config[CONF_WEBHOOK_ID]
         self.hook_path = webhook.async_generate_path(self.hook_id)
         self._legacy_hook_path = webhook.async_generate_path(f"{LEGACY_HOOK_PREFIX}{entry.entry_id}")
         # An empty hass_url means: detect it automatically.
-        self.configured_url = (config.get("hass_url") or "").strip().rstrip("/")
+        self.configured_url: str = (config.get("hass_url") or "").strip().rstrip("/")
         self.hass_url = self.configured_url or self._auto_url()
-        self.callback_reachable = None
+        self.callback_reachable: bool | None = None
         self._callback_checked = 0.0
-        self.last_push = None
+        self.last_push: datetime | None = None
         self.rejected_pushes = 0
         self._bridge_ips: set[str] = set()
         self._ips_resolved = 0.0
@@ -677,7 +698,7 @@ class NukiCoordinator(DataUpdateCoordinator):
         self._auth_resolved = False
         self._poll_failures = 0
         self.failed_actions = 0
-        self.last_action_error = None
+        self.last_action_error: str | None = None
         # Diagnostics
         self.watch_log = bool(config.get(CONF_WATCH_LOG, DEFAULT_WATCH_LOG))
         self.problem_level = getattr(logging, str(config.get(CONF_PROBLEM_LOG_LEVEL, DEFAULT_PROBLEM_LOG_LEVEL)).upper(), logging.WARNING)
@@ -688,22 +709,22 @@ class NukiCoordinator(DataUpdateCoordinator):
         self._firmware_due = 0.0
         self.bridge_log = BridgeLog()
         self.action_stats: dict[str, ActionStats] = {}
-        self.last_checkup: dict | None = None
+        self.last_checkup: JsonDict | None = None
         self._log_read = 0.0
-        self._health_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.health")
-        self.bridge_last_restart = None
-        self._ring_listeners = {}
-        self._ring_reset = {}
-        self._last_ring = {}
-        self._poll_ts = {}
-        self._pushed = {}
-        self._opened_at = {}
-        self._action_locks = {}
+        self._health_store: Store[JsonDict] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.health")
+        self.bridge_last_restart: datetime | None = None
+        self._ring_listeners: dict[int, list[Callable[[JsonDict], None]]] = {}
+        self._ring_reset: dict[int, CALLBACK_TYPE] = {}
+        self._last_ring: dict[int, str | None] = {}
+        self._poll_ts: dict[int, datetime] = {}
+        self._pushed: dict[int, bool] = {}
+        self._opened_at: dict[int, float] = {}
+        self._action_locks: dict[int, asyncio.Lock] = {}
         self._closing = False
 
     # ---- Lifecycle ----------------------------------------------------
 
-    async def async_start(self):
+    async def async_start(self) -> None:
         await self._load_health()
         await self._resolve_bridge_ips()
         webhook.async_unregister(self.hass, self.hook_id)
@@ -717,7 +738,7 @@ class NukiCoordinator(DataUpdateCoordinator):
             allowed_methods=["POST", "HEAD"],
         )
 
-    async def unload(self):
+    async def unload(self) -> None:
         self._closing = True
         webhook.async_unregister(self.hass, self.hook_id)
         for cancel in list(self._ring_reset.values()):
@@ -767,7 +788,7 @@ class NukiCoordinator(DataUpdateCoordinator):
         except (aiohttp.ClientError, asyncio.TimeoutError, TimeoutError):
             return False
 
-    async def _check_callback_url(self):
+    async def _check_callback_url(self) -> None:
         """Pick a reachable base URL for the bridge callback."""
         if (
             self.callback_reachable
@@ -775,7 +796,7 @@ class NukiCoordinator(DataUpdateCoordinator):
         ):
             return
         self._callback_checked = time.monotonic()
-        candidates = []
+        candidates: list[str] = []
         for url in (self.configured_url, self._auto_url()):
             if url and url not in candidates:
                 candidates.append(url)
@@ -805,7 +826,7 @@ class NukiCoordinator(DataUpdateCoordinator):
             translation_placeholders={"url": self.hass_url or "-"},
         )
 
-    async def _resolve_bridge_ips(self):
+    async def _resolve_bridge_ips(self) -> None:
         """IP addresses the bridge callbacks are accepted from."""
         self._ips_resolved = time.monotonic()
         host = self.api.host
@@ -819,13 +840,13 @@ class NukiCoordinator(DataUpdateCoordinator):
             pass
         try:
             infos = await self.hass.loop.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-            self._bridge_ips = {info[4][0] for info in infos}
+            self._bridge_ips = {str(info[4][0]) for info in infos}
         except OSError as err:
             _LOGGER.warning("Cannot resolve bridge address %s: %s", host, err)
 
     # ---- Callback (push) handling -------------------------------------
 
-    async def _hook_handler(self, hass, hook_id, request):
+    async def _hook_handler(self, hass: HomeAssistant, hook_id: str, request: web.Request) -> web.Response | None:
         if request.method != "POST":
             return None
         remote = request.remote
@@ -861,18 +882,18 @@ class NukiCoordinator(DataUpdateCoordinator):
             return False
 
     @callback
-    def add_ring_listener(self, dev_id, listener) -> CALLBACK_TYPE:
+    def add_ring_listener(self, dev_id: int, listener: Callable[[JsonDict], None]) -> CALLBACK_TYPE:
         listeners = self._ring_listeners.setdefault(dev_id, [])
         listeners.append(listener)
 
-        def _remove():
+        def _remove() -> None:
             if listener in listeners:
                 listeners.remove(listener)
 
         return _remove
 
     @callback
-    def _apply_callback(self, body: dict):
+    def _apply_callback(self, body: JsonDict) -> None:
         dev_id = body.get("nukiId")
         if not self.data or isinstance(dev_id, bool) or not isinstance(dev_id, int):
             return
@@ -904,13 +925,13 @@ class NukiCoordinator(DataUpdateCoordinator):
             self._schedule_ring_reset(dev_id)
 
     @callback
-    def _schedule_ring_reset(self, dev_id):
+    def _schedule_ring_reset(self, dev_id: int) -> None:
         """Turn off the ring_action binary sensor after 5 seconds."""
         if cancel := self._ring_reset.pop(dev_id, None):
             cancel()
 
         @callback
-        def _reset(_now):
+        def _reset(_now: datetime) -> None:
             self._ring_reset.pop(dev_id, None)
             state = self.device_data(dev_id).get("lastKnownState")
             if state is not None and state.get("ringactionState"):
@@ -921,7 +942,7 @@ class NukiCoordinator(DataUpdateCoordinator):
 
     # ---- Polling ------------------------------------------------------
 
-    def _track_bridge_restart(self, bridge_info: dict):
+    def _track_bridge_restart(self, bridge_info: JsonDict) -> None:
         uptime = bridge_info.get("uptime")
         current = dt_util.parse_datetime(str(bridge_info.get("currentTime") or ""))
         if not isinstance(uptime, int) or current is None:
@@ -935,7 +956,7 @@ class NukiCoordinator(DataUpdateCoordinator):
                 self._callback_checked = 0.0
             self.bridge_last_restart = restart
 
-    def _merge_polled_state(self, dev_id, item: dict):
+    def _merge_polled_state(self, dev_id: int, item: JsonDict) -> None:
         """Merge a polled state with what we got via push.
 
         After a reboot the bridge reports the state it had stored before,
@@ -981,7 +1002,7 @@ class NukiCoordinator(DataUpdateCoordinator):
                 self._pushed[dev_id] = False
             self._poll_ts[dev_id] = new_ts
 
-    async def _update(self):
+    async def _update(self) -> JsonDict:
         try:
             result = await self._fetch()
         except NukiAuthError as err:
@@ -1019,10 +1040,10 @@ class NukiCoordinator(DataUpdateCoordinator):
             )
         return result
 
-    async def _load_firmware_releases(self):
+    async def _load_firmware_releases(self) -> None:
         """Read the release notes of the Nuki help center (public, no device data is sent)."""
         session = async_get_clientsession(self.hass)
-        articles: list[dict] = []
+        articles: list[JsonDict] = []
         try:
             for page in range(1, firmware.MAX_PAGES + 1):
                 async with session.get(
@@ -1047,16 +1068,16 @@ class NukiCoordinator(DataUpdateCoordinator):
         _LOGGER.debug("Read %s firmware release notes", len(releases))
         self.async_update_listeners()
 
-    async def _fetch(self):
-        callbacks_list = None
-        bridge_info = None
-        info_mapping = dict()
-        device_list = None
-        web_list = None
+    async def _fetch(self) -> JsonDict:
+        callbacks_list: list[JsonDict] | None = None
+        bridge_info: JsonDict | None = None
+        info_mapping: dict[Any, JsonDict] = {}
+        device_list: Devices | None = None
+        web_list: Devices | None = None
 
-        def web_id_for_item(item):
+        def web_id_for_item(item: JsonDict) -> int:
             if item.get("web"):
-                return item["nukiId"]  # Already in web mode
+                return int(item["nukiId"])  # Already in web mode
             as_hex = "{0:x}".format(item["nukiId"])
             device_type = item.get("deviceType", 0)
             if device_type != 0:
@@ -1107,7 +1128,8 @@ class NukiCoordinator(DataUpdateCoordinator):
                 _LOGGER.warning("Despite being configured, Web API request has failed: %s", redact(err))
             if not device_list:
                 device_list = web_list
-        result = dict(devices={}, bridge_info=bridge_info)
+        devices: Devices = {}
+        result: JsonDict = {"devices": devices, "bridge_info": bridge_info}
         if not device_list:
             raise NukiError("No available device data")
         for item in device_list.values():
@@ -1135,7 +1157,7 @@ class NukiCoordinator(DataUpdateCoordinator):
                 item["openerAdvancedConfig"] = web_item.get("openerAdvancedConfig")
             self._merge_polled_state(dev_id, item)
             item["bridge_info"] = info_mapping.get(dev_id)
-            result["devices"][dev_id] = item
+            devices[dev_id] = item
         return result
 
     # ---- Actions ------------------------------------------------------
@@ -1152,7 +1174,7 @@ class NukiCoordinator(DataUpdateCoordinator):
                 await asyncio.sleep(2)
         return False
 
-    def _target_reached(self, dev_id, action: str, state: dict) -> bool:
+    def _target_reached(self, dev_id: int, action: str, state: JsonDict) -> bool:
         """Whether a (polled) state shows that an idempotent action is done."""
         lock_state, mode = state.get("state"), state.get("mode")
         if self.is_opener(dev_id):
@@ -1166,14 +1188,15 @@ class NukiCoordinator(DataUpdateCoordinator):
             }.get(action, False)
         return {"lock": lock_state == 1, "unlock": lock_state == 3}.get(action, False)
 
-    async def _state_after(self, dev_id) -> dict:
+    async def _state_after(self, dev_id: int) -> JsonDict:
         try:
             devices = await self.api.bridge_list()
         except NukiError:
             return {}
-        return (devices.get(dev_id) or {}).get("lastKnownState") or {}
+        state: JsonDict = (devices.get(dev_id) or {}).get("lastKnownState") or {}
+        return state
 
-    async def action(self, dev_id, action: str) -> ActionResult:
+    async def action(self, dev_id: int, action: str) -> ActionResult:
         """Execute an action, verify it and retry when it is safe.
 
         Opening actions are only repeated when the previous attempt certainly
@@ -1205,7 +1228,7 @@ class NukiCoordinator(DataUpdateCoordinator):
             self._record_action(dev_id, name, action, True, result.attempts, started, result.confirmed_by, None)
             return result
 
-    async def _bridge_action(self, dev_id, name, action: str) -> ActionResult:
+    async def _bridge_action(self, dev_id: int, name: str, action: str) -> ActionResult:
         opening = action in OPEN_ACTIONS
         device_type = self.device_data(dev_id).get("deviceType")
         attempts_max = 1 + max(0, self.action_retries)
@@ -1213,7 +1236,7 @@ class NukiCoordinator(DataUpdateCoordinator):
         deadline = started + (OPEN_ACTION_DEADLINE if opening else ACTION_DEADLINE)
         attempt = 0
         outcome = "not_executed"
-        last_err = None
+        last_err: NukiError | None = None
         while True:
             attempt += 1
             try:
@@ -1271,62 +1294,64 @@ class NukiCoordinator(DataUpdateCoordinator):
             action=action,
         )
 
-    def _opened_since(self, dev_id, started: float) -> bool:
-        return self._opened_at.get(dev_id, 0) >= started
+    def _opened_since(self, dev_id: int, started: float) -> bool:
+        return self._opened_at.get(dev_id, 0.0) >= started
 
-    def _action_done(self, name, action, attempt, verified: bool, how: str = "bridge") -> ActionResult:
+    def _action_done(self, name: str, action: str, attempt: int, verified: bool, how: str = "bridge") -> ActionResult:
         if attempt > 1 or how != "bridge":
             _LOGGER.info("%s: '%s' succeeded on attempt %s (confirmed by %s)", name, action, attempt, how)
         self.last_action_error = None
         self.hass.async_create_task(self.async_request_refresh(), eager_start=False)
         return ActionResult(True, attempt, "success", verified, confirmed_by=how)
 
-    def _action_failed(self, action, err):
+    def _action_failed(self, action: str, err: Exception | None) -> None:
         self.last_action_error = f"{action}: {redact(err)}"
         self.async_update_listeners()
 
-    async def do_reboot(self):
+    async def do_reboot(self) -> None:
         if not self.api.can_bridge():
             raise NukiError("Not supported without bridge", key="bridge_required")
         await self.api.bridge_reboot()
 
-    async def do_fwupdate(self):
+    async def do_fwupdate(self) -> None:
         if not self.api.can_bridge():
             raise NukiError("Not supported without bridge", key="bridge_required")
         await self.api.bridge_fwupdate()
 
-    async def do_delete_callback(self, callback_url):
+    async def do_delete_callback(self, callback_url: str) -> None:
         if not self.api.can_bridge():
             raise NukiError("Not supported without bridge", key="bridge_required")
         await self.api.bridge_remove_callback(callback_url)
 
     # ---- Data access --------------------------------------------------
 
-    def device_data(self, dev_id) -> dict:
+    def device_data(self, dev_id: int) -> JsonDict:
         if not self.data:
             return {}
-        return self.data.get("devices", {}).get(dev_id, {})
+        device: JsonDict = self.data.get("devices", {}).get(dev_id, {})
+        return device
 
-    def web_id(self, dev_id):
-        return self.device_data(dev_id).get("webId", dev_id)
+    def web_id(self, dev_id: int) -> int:
+        return int(self.device_data(dev_id).get("webId", dev_id))
 
-    def info_data(self):
-        return (self.data or {}).get("bridge_info") or {}
+    def info_data(self) -> JsonDict:
+        info: JsonDict = (self.data or {}).get("bridge_info") or {}
+        return info
 
-    def is_lock(self, dev_id) -> bool:
+    def is_lock(self, dev_id: int) -> bool:
         return self.device_data(dev_id).get("deviceType") in LOCK_DEVICE_TYPES
 
-    def is_opener(self, dev_id) -> bool:
+    def is_opener(self, dev_id: int) -> bool:
         return self.device_data(dev_id).get("deviceType") in OPENER_DEVICE_TYPES
 
-    def device_model(self, dev_id) -> str:
-        return "Nuki " + DEVICE_MODELS.get(self.device_data(dev_id).get("deviceType"), "Device")
+    def device_model(self, dev_id: int) -> str:
+        return "Nuki " + DEVICE_MODELS.get(self.device_data(dev_id).get("deviceType", -1), "Device")
 
-    def device_supports(self, dev_id, feature: str) -> bool:
+    def device_supports(self, dev_id: int, feature: str) -> bool:
         return self.device_data(dev_id).get("lastKnownState", {}).get(feature) is not None
 
-    def info_field(self, dev_id, default, *args):
-        data = self.device_data(dev_id)
+    def info_field(self, dev_id: int, default: Any, *args: str) -> Any:
+        data: Any = self.device_data(dev_id)
         for field in args:
             if not isinstance(data, dict):
                 return default
@@ -1335,7 +1360,7 @@ class NukiCoordinator(DataUpdateCoordinator):
                 return default
         return default if data is None else data
 
-    async def update_web_auth(self, dev_id, auth: dict, changes: dict):
+    async def update_web_auth(self, dev_id: int, auth: JsonDict, changes: JsonDict) -> None:
         if "id" not in auth:
             raise NukiError("Invalid auth entry", key="invalid_auth_entry")
         await self.api.web_update_auth(self.web_id(dev_id), auth["id"], changes)
@@ -1344,7 +1369,7 @@ class NukiCoordinator(DataUpdateCoordinator):
             auth_obj.update(changes)
         self.async_update_listeners()
 
-    async def update_config(self, dev_id, name: str, changes: dict):
+    async def update_config(self, dev_id: int, name: str, changes: JsonDict) -> None:
         _LOGGER.debug("Updating config %s: %s", name, changes)
         updated = await self.api.web_update_config(self.web_id(dev_id), name, changes)
         # Only touch the cache after a successful write.
@@ -1355,14 +1380,14 @@ class NukiCoordinator(DataUpdateCoordinator):
 
     # ---- Diagnostics --------------------------------------------------
 
-    async def _load_health(self):
+    async def _load_health(self) -> None:
         data = await self._health_store.async_load() or {}
         self.bridge_log = BridgeLog(data.get("bridge_log"))
         self.action_stats = {k: ActionStats.from_dict(v) for k, v in (data.get("actions") or {}).items()}
         self.failed_actions = int(data.get("failed_actions", 0))
         self.last_checkup = data.get("last_checkup")
 
-    def _health_data(self) -> dict:
+    def _health_data(self) -> JsonDict:
         return {
             "bridge_log": self.bridge_log.as_dict(),
             "actions": {k: v.as_dict() for k, v in self.action_stats.items()},
@@ -1370,23 +1395,26 @@ class NukiCoordinator(DataUpdateCoordinator):
             "last_checkup": self.last_checkup,
         }
 
-    def _save_health(self):
+    def _save_health(self) -> None:
         self._health_store.async_delay_save(self._health_data, HEALTH_SAVE_DELAY)
 
-    def _names_by_hex(self, data: dict | None = None) -> dict:
+    def _names_by_hex(self, data: JsonDict | None = None) -> dict[str, str]:
         devices = ((data or self.data or {}).get("devices")) or {}
-        return {health.device_hex(dev_id): item.get("name", str(dev_id)) for dev_id, item in devices.items()}
+        return {health.device_hex(dev_id) or str(dev_id): item.get("name", str(dev_id)) for dev_id, item in devices.items()}
 
-    def stats_for(self, dev_id) -> ActionStats:
+    def stats_for(self, dev_id: int) -> ActionStats:
         return self.action_stats.setdefault(str(dev_id), ActionStats())
 
-    def ble_drops(self, dev_id) -> int:
+    def ble_drops(self, dev_id: int) -> int:
         return self.bridge_log.count(health.DROP, health.device_hex(dev_id), time.time())
 
     def bridge_problems(self, kind: str) -> int:
         return self.bridge_log.count(kind, now=time.time(), any_device=True)
 
-    def _record_action(self, dev_id, name, action, success, attempts, started, confirmed_by, error):
+    def _record_action(
+        self, dev_id: int, name: str, action: str, success: bool, attempts: int | None,
+        started: float, confirmed_by: str | None, error: str | None,
+    ) -> None:
         seconds = round(time.monotonic() - started, 2)
         record = ActionRecord(action, success, int(attempts or 1), seconds, confirmed_by, time.time(), error)
         self.stats_for(dev_id).record(record)
@@ -1398,7 +1426,7 @@ class NukiCoordinator(DataUpdateCoordinator):
             })
         self.async_update_listeners()
 
-    async def _read_bridge_log(self, data: dict | None = None):
+    async def _read_bridge_log(self, data: JsonDict | None = None) -> None:
         """Read the newest bridge log entries and report new Bluetooth and power problems."""
         self._log_read = time.monotonic()
         try:
@@ -1410,7 +1438,7 @@ class NukiCoordinator(DataUpdateCoordinator):
         if self.bridge_log.gap:
             _LOGGER.debug("The bridge log ran over since the last read, some entries were not seen")
         names = self._names_by_hex(data)
-        groups: dict = {}
+        groups: dict[tuple[str | None, str], list[health.Problem]] = {}
         for problem in new:
             groups.setdefault((problem.device, problem.kind), []).append(problem)
         texts = {
@@ -1428,7 +1456,7 @@ class NukiCoordinator(DataUpdateCoordinator):
             self._save_health()
         self._update_repair(data)
 
-    def passive_checks(self, data: dict | None = None) -> list[Check]:
+    def passive_checks(self, data: JsonDict | None = None) -> list[Check]:
         """What can be judged from what is already known, without asking the bridge."""
         now = time.time()
         data = data or self.data or {}
@@ -1459,7 +1487,7 @@ class NukiCoordinator(DataUpdateCoordinator):
     def health_status(self) -> str:
         return health.worst(self.passive_checks())
 
-    def _update_repair(self, data: dict | None = None):
+    def _update_repair(self, data: JsonDict | None = None) -> None:
         issue_id = f"bridge_unstable_{self.entry.entry_id}"
         unstable = [c for c in self.passive_checks(data) if c.status == health.PROBLEM and c.id in ("ble_drops", "restarts", "uart")]
         if self.repairs and unstable:
@@ -1471,7 +1499,7 @@ class NukiCoordinator(DataUpdateCoordinator):
         else:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
-    async def async_checkup(self, notify: bool = False) -> dict:
+    async def async_checkup(self, notify: bool = False) -> JsonDict:
         """Run every check, also those that ask the bridge, and report the result."""
         lang = self.language
         notification_id = f"{DOMAIN}_checkup_{self.entry.entry_id}"
@@ -1482,7 +1510,9 @@ class NukiCoordinator(DataUpdateCoordinator):
             )
         checks: list[Check] = []
         if self.api.can_bridge():
-            started, error, info = time.monotonic(), None, None
+            started = time.monotonic()
+            error: str | None = None
+            info: JsonDict | None = None
             try:
                 info = await self.api.bridge_info(timeout=BRIDGE_TIMEOUT)
             except NukiError as err:
@@ -1502,11 +1532,12 @@ class NukiCoordinator(DataUpdateCoordinator):
                 checks.append(health.check_web(redact(err), lang))
         checks.extend(self.passive_checks())
         status = health.worst(checks)
-        self.last_checkup = {
+        report: JsonDict = {
             "status": status,
             "at": dt_util.utcnow().isoformat(),
             "checks": [c.as_dict() for c in checks],
         }
+        self.last_checkup = report
         self._save_health()
         _LOGGER.info("Check-up: %s", status)
         for check in checks:
@@ -1518,4 +1549,4 @@ class NukiCoordinator(DataUpdateCoordinator):
                 notification_id=notification_id,
             )
         self.async_update_listeners()
-        return self.last_checkup
+        return report

@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
 from homeassistant.components.update import (
     UpdateDeviceClass,
     UpdateEntity,
     UpdateEntityFeature,
 )
 
+from .nuki import NukiConfigEntry, NukiCoordinator
 from . import NukiEntity, async_add_new_entities
 from . import firmware
 
@@ -15,12 +22,14 @@ from . import firmware
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(
+    hass: HomeAssistant, entry: NukiConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     coordinator = entry.runtime_data
     if not coordinator.firmware_check:
-        return True
+        return
 
-    def build():
+    def build() -> list[Entity]:
         return [
             NukiFirmware(coordinator, dev_id)
             for dev_id, item in ((coordinator.data or {}).get("devices") or {}).items()
@@ -28,7 +37,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
         ]
 
     async_add_new_entities(hass, entry, async_add_entities, build)
-    return True
 
 
 class NukiFirmware(NukiEntity, UpdateEntity):
@@ -42,7 +50,7 @@ class NukiFirmware(NukiEntity, UpdateEntity):
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_supported_features = UpdateEntityFeature.RELEASE_NOTES
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("update", "firmware")
         self.set_name("Firmware")

@@ -2,6 +2,20 @@
 
 # Changelog
 
+## Unreleased
+
+- **New name: Nuki+** (formerly nuki_ng). Same integration, same domain, same entity IDs and actions – nothing to do.
+- **Bridges are found via DHCP.** A new bridge on the network is offered for setup with its address filled in; a configured bridge that got a new IP address is updated by itself (a host name is left alone).
+- **Change address and tokens** without removing the entry: *⋮ → Reconfigure*. It refuses a token or address of a different bridge.
+- **New devices without a reload:** a lock or opener paired later, a new authorization or a newly reported feature gets its entities right away. A device the bridge no longer reports is removed after 30 minutes.
+- **Deleting the entry removes its callback** from the bridge (only its own, other callbacks stay). An unreachable bridge does not stop the removal.
+- **Error messages in your language** (English and German) for failed commands, missing bridges and wrong targets.
+- Icons are defined in `icons.json`: authorizations get an icon by kind (app, bridge, fob, keypad, code), health and continuous mode by state, and every action has an icon.
+- README: *Known limitations* section.
+- Fixed: re-authentication would have failed from Home Assistant 2026.12 on (update listener next to the reload); options now reload through the options flow.
+- Entities no longer limit parallel updates (the coordinator queues every bridge request).
+- Test suite against a simulated bridge and Web API (99 % coverage), type checking with mypy (strict) in the GitHub workflow.
+
 ## 0.7.5 – 2026-11-28
 
 - **Diagnostics** for everyone who wonders why a door is slow or does not open:

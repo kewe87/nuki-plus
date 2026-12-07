@@ -10,3 +10,5 @@ jobs:
           python-version: "3.14"
       - run: pip install pytest-homeassistant-custom-component PyNaCl
       - run: pytest
+      - run: pip install mypy
+      - run: mypy --config-file mypy.ini

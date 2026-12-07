@@ -1,7 +1,13 @@
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.select import SelectEntity
 
 import logging
 
+from .nuki import NukiConfigEntry, NukiCoordinator
 from . import NukiOpenerRingSuppressionEntity, async_add_new_entities
 
 _LOGGER = logging.getLogger(__name__)
@@ -10,11 +16,13 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(
+    hass: HomeAssistant, entry: NukiConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     coordinator = entry.runtime_data
 
-    def build():
-        entities = []
+    def build() -> list[Entity]:
+        entities: list[Entity] = []
 
         for dev_id in (coordinator.data or {}).get("devices", {}):
             if coordinator.info_field(dev_id, -1, "openerAdvancedConfig", "doorbellSuppression")  >= 0:
@@ -22,7 +30,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return entities
 
     async_add_new_entities(hass, entry, async_add_entities, build)
-    return True
 
 
 class NukiOpenerRingSuppressionSelect(NukiOpenerRingSuppressionEntity, SelectEntity):
@@ -52,7 +59,7 @@ class NukiOpenerRingSuppressionSelect(NukiOpenerRingSuppressionEntity, SelectEnt
     }
     NAMES_TO_VALUES = {v: k for k, v in VALUES_TO_NAMES.items()}
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("select", "ring_suppression")
         self.set_name("Ring suppression")

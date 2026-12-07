@@ -1,8 +1,14 @@
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.event import EventDeviceClass, EventEntity
 from homeassistant.core import callback
 
 import logging
 
+from .nuki import JsonDict, NukiConfigEntry, NukiCoordinator
 from . import NukiEntity, async_add_new_entities
 
 _LOGGER = logging.getLogger(__name__)
@@ -11,11 +17,13 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(
+    hass: HomeAssistant, entry: NukiConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     coordinator = entry.runtime_data
 
-    def build():
-        entities = []
+    def build() -> list[Entity]:
+        entities: list[Entity] = []
 
         if coordinator.api.can_bridge():
             for dev_id in (coordinator.data or {}).get("devices", {}):
@@ -24,7 +32,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return entities
 
     async_add_new_entities(hass, entry, async_add_entities, build)
-    return True
 
 
 class DoorbellRing(NukiEntity, EventEntity):
@@ -33,7 +40,7 @@ class DoorbellRing(NukiEntity, EventEntity):
     _attr_device_class = EventDeviceClass.DOORBELL
     _attr_event_types = ["ring"]
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("event", "doorbell")
         self.set_name("Doorbell")
@@ -45,6 +52,6 @@ class DoorbellRing(NukiEntity, EventEntity):
         )
 
     @callback
-    def _handle_ring(self, update: dict) -> None:
+    def _handle_ring(self, update: JsonDict) -> None:
         self._trigger_event("ring", {"timestamp": update.get("ringactionTimestamp")})
         self.async_write_ha_state()

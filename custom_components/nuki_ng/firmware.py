@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import html
 import re
+from typing import Any
 from dataclasses import dataclass
 
 SEARCH_URL = "https://help.nuki.io/api/v2/help_center/articles/search.json"
@@ -60,7 +61,7 @@ def html_to_text(body: str | None) -> str:
     return "\n".join(line for line in lines if line and line != "-")
 
 
-def parse_articles(articles: list[dict]) -> list[Release]:
+def parse_articles(articles: list[dict[str, Any]]) -> list[Release]:
     releases = []
     for article in articles:
         if not (match := _TITLE.match(article.get("title") or "")):
@@ -75,7 +76,7 @@ def parse_articles(articles: list[dict]) -> list[Release]:
 
 def newest(releases: list[Release], device_type: int | None, installed: str | None) -> Release | None:
     """Newest release for this device: same product and major version as installed."""
-    product = PRODUCT_BY_DEVICE_TYPE.get(device_type)
+    product = PRODUCT_BY_DEVICE_TYPE.get(device_type) if device_type is not None else None
     current = version_key(installed)
     if not product or not current:
         return None

@@ -1,8 +1,14 @@
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.helpers.entity import EntityCategory
 
 import logging
 
+from .nuki import JsonDict, NukiConfigEntry, NukiCoordinator
 from . import NukiEntity, NukiOpenerRingSuppressionEntity, async_add_new_entities
 from .states import LockModes
 
@@ -12,11 +18,13 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(
+    hass: HomeAssistant, entry: NukiConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     coordinator = entry.runtime_data
 
-    def build():
-        entities = []
+    def build() -> list[Entity]:
+        entities: list[Entity] = []
 
         for dev_id in (coordinator.data or {}).get("devices", {}):
             for auth_id in coordinator.device_data(dev_id).get("web_auth", {}):
@@ -34,7 +42,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return entities
 
     async_add_new_entities(hass, entry, async_add_entities, build)
-    return True
 
 
 # Nuki Web API authorization types
@@ -43,7 +50,7 @@ AUTH_KINDS = {0: "app", 1: "bridge", 2: "fob", 3: "keypad", 13: "code"}
 
 class AuthEntry(NukiEntity, SwitchEntity):
 
-    def __init__(self, coordinator, device_id, auth_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int, auth_id: Any) -> None:
         super().__init__(coordinator, device_id)
         self.auth_id = auth_id
         self.set_id("switch", f"{auth_id}_auth_entry")
@@ -51,32 +58,33 @@ class AuthEntry(NukiEntity, SwitchEntity):
         kind = AUTH_KINDS.get(self.auth_data.get("type", -1))
         self._attr_translation_key = f"auth_entry_{kind}" if kind else "auth_entry"
 
-    @property
-    def translation_placeholders(self):
-        return {"name": self.auth_data.get("name", "undefined")}
+    @property  # type: ignore[misc]  # final in Entity; overridden so the name follows renames in the Nuki app
+    def translation_placeholders(self) -> dict[str, str]:
+        return {"name": str(self.auth_data.get("name", "undefined"))}
 
     @property
-    def auth_data(self):
-        return self.data.get("web_auth", {}).get(self.auth_id, {})
+    def auth_data(self) -> JsonDict:
+        auth: JsonDict = self.data.get("web_auth", {}).get(self.auth_id, {})
+        return auth
 
     @property
-    def is_on(self):
-        return self.auth_data.get("enabled") == True
+    def is_on(self) -> bool:
+        return self.auth_data.get("enabled") is True
 
     @property
-    def available(self):
+    def available(self) -> bool:
         if "id" not in self.auth_data:
             return False
         return super().available
 
-    async def async_turn_on(self, **kwargs):
-        await self.coordinator.update_web_auth(self.device_id, self.auth_data, dict(enabled=True))
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.update_web_auth(self.device_id, self.auth_data, {"enabled": True})
 
-    async def async_turn_off(self, **kwargs):
-        await self.coordinator.update_web_auth(self.device_id, self.auth_data, dict(enabled=False))
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.update_web_auth(self.device_id, self.auth_data, {"enabled": False})
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         return {
             "Remote allowed": self.auth_data.get("remoteAllowed"),
             "Lock count": self.auth_data.get("lockCount"),
@@ -84,85 +92,79 @@ class AuthEntry(NukiEntity, SwitchEntity):
         }
 
     @property
-    def entity_registry_enabled_default(self):
+    def entity_registry_enabled_default(self) -> bool:
         # Re-enabling a revoked keypad code or fob is security relevant.
         return False
 
-    @property
-    def entity_category(self):
-        return EntityCategory.CONFIG
+    _attr_entity_category = EntityCategory.CONFIG
 
 class LockAutoLock(NukiEntity, SwitchEntity):
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("switch", "auto_lock")
         self.set_name("Auto lock")
 
     @property
-    def is_on(self):
-        return self.coordinator.info_field(self.device_id, False, "advancedConfig", "autoLock")
+    def is_on(self) -> bool:
+        return bool(self.coordinator.info_field(self.device_id, False, "advancedConfig", "autoLock"))
 
-    @property
-    def entity_category(self):
-        return EntityCategory.CONFIG
+    _attr_entity_category = EntityCategory.CONFIG
 
-    async def async_turn_on(self, **kwargs):
-        await self.coordinator.update_config(self.device_id, "advancedConfig", dict(autoLock=True))
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.update_config(self.device_id, "advancedConfig", {"autoLock": True})
 
-    async def async_turn_off(self, **kwargs):
-        await self.coordinator.update_config(self.device_id, "advancedConfig", dict(autoLock=False))
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.update_config(self.device_id, "advancedConfig", {"autoLock": False})
 
 class LockButtonEnabled(NukiEntity, SwitchEntity):
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("switch", "button_enabled")
         self.set_name("Button Enabled")
 
     @property
-    def is_on(self):
-        return self.coordinator.info_field(
+    def is_on(self) -> bool:
+        return bool(self.coordinator.info_field(
             self.device_id, False, "config", "buttonEnabled"
+        ))
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.update_config(
+            self.device_id, "config", {"buttonEnabled": True}
         )
 
-    @property
-    def entity_category(self):
-        return EntityCategory.CONFIG
-
-    async def async_turn_on(self, **kwargs):
+    async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.update_config(
-            self.device_id, "config", dict(buttonEnabled=True)
-        )
-
-    async def async_turn_off(self, **kwargs):
-        await self.coordinator.update_config(
-            self.device_id, "config", dict(buttonEnabled=False)
+            self.device_id, "config", {"buttonEnabled": False}
         )
         
 class OpenerRingSuppressionSwitch(NukiOpenerRingSuppressionEntity, SwitchEntity):
     
-    def __init__(self, coordinator, device_id, suppression):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int, suppression: int) -> None:
         super().__init__(coordinator, device_id)
         self._suppression = suppression
     
     @property
-    def entity_registry_enabled_default(self):
+    def entity_registry_enabled_default(self) -> bool:
         return False
 
     @property
-    def is_on(self):
+    def is_on(self) -> bool:
         return (self.doorbellSuppression & self._suppression) != 0
 
-    async def async_turn_on(self, **kwargs):
+    async def async_turn_on(self, **kwargs: Any) -> None:
         await self.update_doorbell_suppression(self.doorbellSuppression | self._suppression)
 
-    async def async_turn_off(self, **kwargs):
+    async def async_turn_off(self, **kwargs: Any) -> None:
         await self.update_doorbell_suppression(self.doorbellSuppression & (~self._suppression))
 
 
 class OpenerRingSuppression(OpenerRingSuppressionSwitch):
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id, NukiOpenerRingSuppressionEntity.SUP_RING)
         self.set_id("switch", "ring_suppression")
         self.set_name("Ring suppression")
@@ -170,7 +172,7 @@ class OpenerRingSuppression(OpenerRingSuppressionSwitch):
 
 class OpenerRingSuppressionRTO(OpenerRingSuppressionSwitch):
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id, NukiOpenerRingSuppressionEntity.SUP_RTO)
         self.set_id("switch", "ring_suppression_rto")
         self.set_name("Ring suppression (Ring to Open)")
@@ -178,7 +180,7 @@ class OpenerRingSuppressionRTO(OpenerRingSuppressionSwitch):
 
 class OpenerRingSuppressionCM(OpenerRingSuppressionSwitch):
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id, NukiOpenerRingSuppressionEntity.SUP_CM)
         self.set_id("switch", "ring_suppression_cm")
         self.set_name("Ring suppression (Continuous Mode)")
@@ -186,28 +188,26 @@ class OpenerRingSuppressionCM(OpenerRingSuppressionSwitch):
 
 class OpenerContinuousMode(NukiEntity, SwitchEntity):
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("switch", "continuous_mode")
         self.set_name("Continuous Mode")
 
     @property
-    def entity_registry_enabled_default(self):
+    def entity_registry_enabled_default(self) -> bool:
         # Continuous mode opens the door for everybody who rings. As a switch
         # it could be turned on by scenes, groups or voice assistants without
         # the PIN protection of the lock entity, so it is opt-in.
         return False
 
     @property
-    def is_on(self):
+    def is_on(self) -> bool:
         return LockModes.parse(self.last_state.get("mode")) == LockModes.CONTINUOUS_MODE
 
-    @property
-    def entity_category(self):
-        return EntityCategory.CONFIG
+    _attr_entity_category = EntityCategory.CONFIG
 
-    async def async_turn_on(self, **kwargs):
+    async def async_turn_on(self, **kwargs: Any) -> None:
         await self.coordinator.action(self.device_id, "activate_continuous_mode")
 
-    async def async_turn_off(self, **kwargs):
+    async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.action(self.device_id, "deactivate_continuous_mode")

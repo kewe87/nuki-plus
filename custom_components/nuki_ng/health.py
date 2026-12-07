@@ -98,10 +98,10 @@ class BridgeLog:
         self.read_at: float | None = data.get("read_at")
 
     @staticmethod
-    def _key(entry: dict) -> str:
+    def _key(entry: dict[str, Any]) -> str:
         return f"{entry.get('timestamp')}|{entry.get('type')}|{entry.get('nukiId')}|{entry.get('bleHandle')}"
 
-    def feed(self, entries: list[dict], asked: int, now: float) -> list[Problem]:
+    def feed(self, entries: list[dict[str, Any]], asked: int, now: float) -> list[Problem]:
         """Take one read of the log (newest first) and return the new problems."""
         self.read_at = now
         timed = [(t, e) for e in entries if isinstance(e, dict) and (t := _ts(e.get("timestamp"))) is not None]
@@ -109,7 +109,7 @@ class BridgeLog:
             return []
         first_read = self.last_time is None
         oldest = min(t for t, _ in timed)
-        self.gap = not first_read and len(entries) >= asked and oldest > self.last_time
+        self.gap = self.last_time is not None and len(entries) >= asked and oldest > self.last_time
         new: list[Problem] = []
         newest = max(t for t, _ in timed)
         keys_at_newest: set[str] = set()
@@ -147,7 +147,7 @@ class BridgeLog:
         if kind != DROP:
             return len(events)
         # one episode per burst of retries, per device
-        count, last = 0, {}
+        count, last = 0, dict[str | None, float]()
         for e in sorted(events, key=lambda e: e.time):
             if e.device not in last or e.time - last[e.device] > EPISODE_SECONDS:
                 count += 1
@@ -183,7 +183,7 @@ class ActionStats:
     total: int = 0
     failed: int = 0
     retried: int = 0
-    recent: deque = field(default_factory=deque)  # (time, success, attempts) of the last 24 h
+    recent: deque[tuple[float, bool, int]] = field(default_factory=deque)  # (time, success, attempts) of the last 24 h
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> "ActionStats":
@@ -243,7 +243,7 @@ class Check:
 
 
 def worst(checks: list[Check]) -> str:
-    return max((c.status for c in checks), key=_RANK.get, default=OK)
+    return max((c.status for c in checks), key=lambda status: _RANK.get(status, 0), default=OK)
 
 
 TEXTS: dict[str, dict[str, str]] = {
@@ -402,7 +402,10 @@ def text(lang: str, key: str, **values: Any) -> str:
     return TEXTS.get(lang, TEXTS["en"]).get(key, TEXTS["en"][key]).format(**values)
 
 
-def _check(lang, check_id, status, title, detail, hint=None, device=None, **values) -> Check:
+def _check(
+    lang: str, check_id: str, status: str, title: str, detail: str,
+    hint: str | None = None, device: str | None = None, **values: Any,
+) -> Check:
     return Check(
         check_id, status, text(lang, title, **values), text(lang, detail, **values),
         text(lang, hint, **values) if hint else None, device,
@@ -410,7 +413,7 @@ def _check(lang, check_id, status, title, detail, hint=None, device=None, **valu
 
 
 def check_rssi(name: str, rssi: int | None, lang: str = "en") -> Check:
-    args = dict(name=name, rssi=rssi, device=name)
+    args: dict[str, Any] = dict(name=name, rssi=rssi, device=name)
     if rssi is None:
         return _check(lang, "rssi", WARNING, "t_signal", "rssi_none", "rssi_none_h", **args)
     if rssi <= RSSI_BAD:
@@ -421,7 +424,7 @@ def check_rssi(name: str, rssi: int | None, lang: str = "en") -> Check:
 
 
 def check_drops(name: str, drops: int, watching: bool, lang: str = "en") -> Check:
-    args = dict(name=name, n=drops, device=name)
+    args: dict[str, Any] = dict(name=name, n=drops, device=name)
     if not watching:
         return _check(lang, "ble_drops", OK, "t_drops", "not_watched", **args)
     if drops >= DROPS_BAD:
@@ -434,7 +437,7 @@ def check_drops(name: str, drops: int, watching: bool, lang: str = "en") -> Chec
 
 
 def check_actions(name: str, day: dict[str, int], lang: str = "en") -> Check:
-    args = dict(name=name, device=name, **day)
+    args: dict[str, Any] = dict(name=name, device=name, **day)
     if not day["actions"]:
         return _check(lang, "actions", OK, "t_actions", "actions_none", **args)
     if day["failed"]:

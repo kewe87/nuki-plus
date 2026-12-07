@@ -99,6 +99,8 @@ async def test_web_failures_keep_the_previous_web_data(hass, fake, entry, caplog
 
 
 async def test_web_only_entry(hass, fake):
+    # an entry without a usable smartlock id is skipped
+    fake.web.append({"type": 4, "name": "Broken", "smartlockId": None})
     entry = await setup_entry(hass, data={"address": "", "token": ""}, unique_id=None)
     coordinator = entry.runtime_data
     assert set(coordinator.data["devices"]) == {WEB_LOCK_ID, WEB_OPENER_ID}

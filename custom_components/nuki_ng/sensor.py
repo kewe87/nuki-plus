@@ -1,3 +1,8 @@
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.helpers.entity import EntityCategory
 
@@ -5,6 +10,7 @@ import logging
 import time
 from datetime import datetime
 
+from .nuki import NukiConfigEntry, NukiCoordinator
 from . import NukiBridge, NukiEntity, async_add_new_entities
 from . import health
 from .states import DoorSensorStates, LockStates, DoorSecurityStates
@@ -15,11 +21,13 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(
+    hass: HomeAssistant, entry: NukiConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     coordinator = entry.runtime_data
 
-    def build():
-        entities = []
+    def build() -> list[Entity]:
+        entities: list[Entity] = []
 
         if coordinator.api.can_bridge():
             entities.append(BridgeWifiVersion(coordinator))
@@ -49,90 +57,78 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return entities
 
     async_add_new_entities(hass, entry, async_add_entities, build)
-    return True
 
 
 class Battery(NukiEntity, SensorEntity):
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "battery")
         self.set_name("Battery")
-        self._attr_device_class = "battery"
-        self._attr_state_class = "measurement"
+        self._attr_device_class = SensorDeviceClass.BATTERY
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_native_unit_of_measurement = "%"
 
     @property
-    def native_unit_of_measurement(self):
-        return "%"
-
-    @property
-    def native_value(self):
+    def native_value(self) -> int | None:
         value = self.last_state.get("batteryChargeState")
         return value if isinstance(value, int) and not isinstance(value, bool) else None
 
-    @property
-    def entity_category(self):
-        return EntityCategory.DIAGNOSTIC
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
 
 class LockState(NukiEntity, SensorEntity):
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "state")
         self.set_name("State")
 
     @property
-    def native_value(self):
-        return self.last_state.get("stateName")
+    def native_value(self) -> str | None:
+        value: str | None = self.last_state.get("stateName")
+        return value
 
-    @property
-    def entity_category(self):
-        return EntityCategory.DIAGNOSTIC
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
 
 class RSSI(NukiEntity, SensorEntity):
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "rssi")
         self.set_name("RSSI")
-        self._attr_device_class = "signal_strength"
-        self._attr_state_class = "measurement"
+        self._attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_native_unit_of_measurement = "dBm"
 
     @property
-    def native_unit_of_measurement(self):
-        return "dBm"
+    def native_value(self) -> int | None:
+        value: int | None = (self.data.get("bridge_info") or {}).get("rssi")
+        return value
 
-    @property
-    def native_value(self):
-        return (self.data.get("bridge_info") or {}).get("rssi")
-
-    @property
-    def entity_category(self):
-        return EntityCategory.DIAGNOSTIC
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
 
 class DoorSensorState(NukiEntity, SensorEntity):
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "door_state")
         self.set_name("Door State")
 
     @property
-    def native_value(self):
-        return self.last_state.get("doorsensorStateName")
+    def native_value(self) -> str | None:
+        value: str | None = self.last_state.get("doorsensorStateName")
+        return value
 
-    @property
-    def entity_category(self):
-        return EntityCategory.DIAGNOSTIC
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
 
 class DoorSecurityState(NukiEntity, SensorEntity):
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "door_security_state")
         self.set_name("Door Security State")
 
     @property
-    def icon(self):
+    def icon(self) -> str:
 
         state = self.get_state()
 
@@ -145,7 +141,7 @@ class DoorSecurityState(NukiEntity, SensorEntity):
         return "mdi:door-open"
 
     @property
-    def native_value(self):
+    def native_value(self) -> str | None:
         state = self.get_state()
         return str(state) if state is not None else None
 
@@ -166,65 +162,60 @@ class DoorSecurityState(NukiEntity, SensorEntity):
 
 
 class BridgeWifiVersion(NukiBridge, SensorEntity):
-    def __init__(self, coordinator):
+    def __init__(self, coordinator: NukiCoordinator) -> None:
         super().__init__(coordinator)
         self.set_id("wifi_version")
         self.set_name("WiFi Firmware Version")
 
     @property
-    def native_value(self):
-        versions = self.data.get("versions", {})
-        return versions.get("wifiFirmwareVersion")
+    def native_value(self) -> str | None:
+        value: str | None = self.data.get("versions", {}).get("wifiFirmwareVersion")
+        return value
 
-    @property
-    def entity_category(self):
-        return EntityCategory.DIAGNOSTIC
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
 
 class BridgeVersion(NukiBridge, SensorEntity):
-    def __init__(self, coordinator):
+    def __init__(self, coordinator: NukiCoordinator) -> None:
         super().__init__(coordinator)
         self.set_id("version")
         self.set_name("Firmware Version")
 
     @property
-    def native_value(self):
-        versions = self.data.get("versions", {})
-        return versions.get("firmwareVersion")
+    def native_value(self) -> str | None:
+        value: str | None = self.data.get("versions", {}).get("firmwareVersion")
+        return value
 
-    @property
-    def entity_category(self):
-        return EntityCategory.DIAGNOSTIC
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
 
 class LockVersion(NukiEntity, SensorEntity):
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "version")
         self.set_name("Firmware Version")
 
     @property
-    def native_value(self):
-        return self.data.get("firmwareVersion")
+    def native_value(self) -> str | None:
+        value: str | None = self.data.get("firmwareVersion")
+        return value
 
-    @property
-    def entity_category(self):
-        return EntityCategory.DIAGNOSTIC
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
 class LastLog(NukiEntity, SensorEntity):
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "last_log")
         self.set_name("Last Log")
 
     @property
-    def native_value(self):
-        return self.coordinator.info_field(self.device_id, "Unknown", "last_log", "name")
+    def native_value(self) -> str:
+        return str(self.coordinator.info_field(self.device_id, "Unknown", "last_log", "name"))
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         timestamp = self.coordinator.info_field(self.device_id, None, "last_log", "timestamp")
         action = self.coordinator.info_field(self.device_id, "unknown", "last_log", "action")
         return {
@@ -232,23 +223,21 @@ class LastLog(NukiEntity, SensorEntity):
             "action": action,
         }
 
-    @property
-    def entity_category(self):
-        return EntityCategory.DIAGNOSTIC
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
 class LastUnlockUser(NukiEntity, SensorEntity):
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "last_unlock_user")
         self.set_name("Last Unlock user")
 
     @property
-    def native_value(self):
-        return self.coordinator.info_field(self.device_id, "Unknown", "last_unlock_log", "name")
+    def native_value(self) -> str:
+        return str(self.coordinator.info_field(self.device_id, "Unknown", "last_unlock_log", "name"))
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         timestamp = self.coordinator.info_field(self.device_id, None, "last_unlock_log", "timestamp")
         action = self.coordinator.info_field(self.device_id, "unknown", "last_unlock_log", "action")
         return {
@@ -256,14 +245,12 @@ class LastUnlockUser(NukiEntity, SensorEntity):
             "action": action,
         }
 
-    @property
-    def entity_category(self):
-        return EntityCategory.DIAGNOSTIC
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
 class BridgeLastRestart(NukiBridge, SensorEntity):
     """Time of the last bridge (re)start, derived from its uptime."""
 
-    def __init__(self, coordinator):
+    def __init__(self, coordinator: NukiCoordinator) -> None:
         super().__init__(coordinator)
         self.set_id("last_restart")
         self.set_name("Last Restart")
@@ -271,14 +258,14 @@ class BridgeLastRestart(NukiBridge, SensorEntity):
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
-    def native_value(self):
+    def native_value(self) -> datetime | None:
         return self.coordinator.bridge_last_restart
 
 
 class BridgeFailedActions(NukiBridge, SensorEntity):
     """Failed action attempts (incl. retried ones), kept across restarts."""
 
-    def __init__(self, coordinator):
+    def __init__(self, coordinator: NukiCoordinator) -> None:
         super().__init__(coordinator)
         self.set_id("failed_actions")
         self.set_name("Failed Actions")
@@ -286,18 +273,18 @@ class BridgeFailedActions(NukiBridge, SensorEntity):
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
-    def native_value(self):
+    def native_value(self) -> int:
         return self.coordinator.failed_actions
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         return {"last_error": self.coordinator.last_action_error}
 
 
 class BridgeHealth(NukiBridge, SensorEntity):
     """ok / warning / problem from what is known; the check-up button asks the bridge too."""
 
-    def __init__(self, coordinator):
+    def __init__(self, coordinator: NukiCoordinator) -> None:
         super().__init__(coordinator)
         self.set_id("health")
         self.set_name("Health")
@@ -306,11 +293,11 @@ class BridgeHealth(NukiBridge, SensorEntity):
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
-    def native_value(self):
+    def native_value(self) -> str:
         return self.coordinator.health_status()
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         checks = self.coordinator.passive_checks()
         last = self.coordinator.last_checkup or {}
         return {
@@ -323,7 +310,7 @@ class BridgeHealth(NukiBridge, SensorEntity):
 class BridgeDataErrors(NukiBridge, SensorEntity):
     """UART errors of the bridge in the last 24 h, a sign of a weak power supply."""
 
-    def __init__(self, coordinator):
+    def __init__(self, coordinator: NukiCoordinator) -> None:
         super().__init__(coordinator)
         self.set_id("uart_errors")
         self.set_name("Data Errors 24h")
@@ -331,11 +318,11 @@ class BridgeDataErrors(NukiBridge, SensorEntity):
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
-    def native_value(self):
+    def native_value(self) -> int:
         return self.coordinator.bridge_problems(health.UART)
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         return {
             "restarts_24h": self.coordinator.bridge_problems(health.RESTART),
             "bluetooth_failures_24h": self.coordinator.bridge_problems(health.BLE_FAILURE),
@@ -346,7 +333,7 @@ class BridgeDataErrors(NukiBridge, SensorEntity):
 class BluetoothDrops(NukiEntity, SensorEntity):
     """Early Bluetooth disconnects between the bridge and this device in the last 24 h."""
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "ble_drops")
         self.set_name("Bluetooth Drops 24h")
@@ -354,14 +341,14 @@ class BluetoothDrops(NukiEntity, SensorEntity):
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
-    def native_value(self):
+    def native_value(self) -> int:
         return self.coordinator.ble_drops(self.device_id)
 
 
 class LastAction(NukiEntity, SensorEntity):
     """How long the last command took, with its result."""
 
-    def __init__(self, coordinator, device_id):
+    def __init__(self, coordinator: NukiCoordinator, device_id: int) -> None:
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "last_action")
         self.set_name("Last Action Duration")
@@ -371,15 +358,15 @@ class LastAction(NukiEntity, SensorEntity):
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
-    def native_value(self):
+    def native_value(self) -> float | None:
         last = self.coordinator.stats_for(self.device_id).last
         return None if last is None else last.seconds
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         stats = self.coordinator.stats_for(self.device_id)
         last = stats.last
-        attrs = {f"{k}_24h": v for k, v in stats.day(time.time()).items()}
+        attrs: dict[str, Any] = {f"{k}_24h": v for k, v in stats.day(time.time()).items()}
         attrs.update(total=stats.total, total_failed=stats.failed, total_retried=stats.retried)
         if last:
             attrs.update(

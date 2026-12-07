@@ -68,4 +68,4 @@ rules:
     status: exempt
     comment: PyNaCl only encrypts the token, a short computation without any I/O.
   inject-websession: done
-  strict-typing: todo
+  strict-typing: done

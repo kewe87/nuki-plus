@@ -86,10 +86,13 @@ async def test_opener_lock_ends_continuous_mode_first(hass, fake, entry):
 async def test_failed_lock_action_raises(hass, fake):
     entry = await setup_entry(hass, options={"action_retries": 0})
     fake.queue("/lockAction", {"success": False})
-    with pytest.raises(HomeAssistantError, match="failed after 1 attempt"):
+    with pytest.raises(HomeAssistantError, match="failed after 1 attempt") as err:
         await hass.services.async_call(
             "lock", "unlock", {ATTR_ENTITY_ID: entity_id(hass, "lock", f"nuki-{LOCK_ID}-lock")}, blocking=True
         )
+    assert err.value.translation_key == "action_failed"
+    assert err.value.translation_placeholders["name"] == "Haustür"
+    assert err.value.translation_placeholders["attempts"] == "1"
     assert entry.runtime_data.failed_actions == 1
 
 

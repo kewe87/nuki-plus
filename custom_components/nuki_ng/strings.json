@@ -306,5 +306,49 @@
         "name": "Firmware"
       }
     }
+  },
+  "exceptions": {
+    "communication": {
+      "message": "Communication with the Nuki bridge or the Nuki Web API failed: {error}"
+    },
+    "action_failed": {
+      "message": "{name}: '{action}' failed after {attempts} attempt(s): {error}"
+    },
+    "action_auth_failed": {
+      "message": "{name}: '{action}' failed, the bridge rejected the API token. Re-authenticate the integration."
+    },
+    "bridge_required": {
+      "message": "This only works with a Nuki bridge, not with the Web API alone."
+    },
+    "invalid_auth_entry": {
+      "message": "This authorization does not exist (anymore)."
+    },
+    "no_connection": {
+      "message": "Neither a Nuki bridge nor the Nuki Web API is configured."
+    },
+    "unknown_action": {
+      "message": "Unknown action: {action}"
+    },
+    "auth_failed": {
+      "message": "The Nuki bridge rejected the API token: {error}"
+    },
+    "update_failed": {
+      "message": "Updating the Nuki data failed: {error}"
+    },
+    "no_bridge_target": {
+      "message": "No Nuki bridge found for the selected target."
+    },
+    "no_device_target": {
+      "message": "No Nuki device found for the selected target. Select a Nuki lock, opener, bridge or one of their entities."
+    },
+    "callback_url_required": {
+      "message": "The callback URL is required."
+    },
+    "not_set_up": {
+      "message": "No Nuki bridge is set up."
+    },
+    "open_single_device": {
+      "message": "'{action}' opens a door and is only allowed for a single lock or opener, not for several devices or the whole bridge."
+    }
   }
 }

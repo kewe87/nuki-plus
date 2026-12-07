@@ -171,7 +171,19 @@ CALLBACK_FIELDS = {
 
 
 class NukiError(HomeAssistantError):
-    """Communication with the bridge or the web API failed."""
+    """Communication with the bridge or the web API failed.
+
+    str() is the detailed English message for the log, the user interface
+    shows the translation (key "communication" unless given).
+    """
+
+    def __init__(self, message: str, *, key: str = "communication", **placeholders: object) -> None:
+        super().__init__(
+            message,
+            translation_domain=DOMAIN,
+            translation_key=key,
+            translation_placeholders={"error": redact(message), **{k: str(v) for k, v in placeholders.items()}},
+        )
 
 
 class NukiNotExecuted(NukiError):
@@ -193,8 +205,10 @@ class NukiActionFailed(NukiError):
     reaching the device, "unknown" when it may have been executed.
     """
 
-    def __init__(self, message: str, outcome: str = "unknown", attempts: int = 1):
-        super().__init__(message)
+    def __init__(
+        self, message: str, outcome: str = "unknown", attempts: int = 1, *, key: str = "action_failed", **placeholders: object
+    ) -> None:
+        super().__init__(message, key=key, attempts=attempts, **placeholders)
         self.outcome = outcome
         self.attempts = attempts
 
@@ -391,7 +405,7 @@ class NukiInterface:
 
     async def bridge_lock_action(self, dev_id: int, action: str, device_type):
         if action not in BRIDGE_ACTIONS:
-            raise NukiError(f"Unknown action: {action}")
+            raise NukiError(f"Unknown action: {action}", key="unknown_action", action=action)
         result = await self.bridge_request(
             "/lockAction",
             dict(action=BRIDGE_ACTIONS[action], nukiId=dev_id, deviceType=device_type or 0),
@@ -399,7 +413,7 @@ class NukiInterface:
         )
         # {"success": true} confirms the execution, anything else is a failure.
         if not isinstance(result, dict) or result.get("success") is not True:
-            raise NukiActionFailed(f"Bridge reported failure for '{action}': {redact(result)}")
+            raise NukiActionFailed(f"Bridge reported failure for '{action}': {redact(result)}", key="communication")
         return result
 
     async def bridge_callbacks(self) -> list:
@@ -465,7 +479,7 @@ class NukiInterface:
 
     async def web_lock_action(self, dev_id, action: str):
         if action not in WEB_ACTIONS:
-            raise NukiError(f"Unknown action: {action}")
+            raise NukiError(f"Unknown action: {action}", key="unknown_action", action=action)
         await self.web_request("POST", f"/smartlock/{dev_id}/action", dict(action=WEB_ACTIONS[action]))
 
     async def _web_log(self, dev_id) -> list:
@@ -971,7 +985,9 @@ class NukiCoordinator(DataUpdateCoordinator):
         try:
             result = await self._fetch()
         except NukiAuthError as err:
-            raise ConfigEntryAuthFailed(str(err)) from err
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="auth_failed", translation_placeholders={"error": redact(err)}
+            ) from err
         except Exception as err:  # noqa: BLE001 - any failure counts as outage
             self._poll_failures += 1
             self.update_interval = timedelta(seconds=min(FAILURE_POLL_SECONDS, self._update_seconds))
@@ -983,7 +999,10 @@ class NukiCoordinator(DataUpdateCoordinator):
                     redact(err),
                 )
                 return self.data
-            raise UpdateFailed(redact(err)) from err
+            raise UpdateFailed(
+                redact(err), translation_domain=DOMAIN, translation_key="update_failed",
+                translation_placeholders={"error": redact(err)},
+            ) from err
         if self._poll_failures:
             _LOGGER.info("Update succeeded again after %s failure(s)", self._poll_failures)
         self._poll_failures = 0
@@ -1163,11 +1182,11 @@ class NukiCoordinator(DataUpdateCoordinator):
         Raises NukiActionFailed when the action did not succeed.
         """
         if action not in BRIDGE_ACTIONS:
-            raise NukiError(f"Unknown action: {action}")
+            raise NukiError(f"Unknown action: {action}", key="unknown_action", action=action)
         name = self.device_data(dev_id).get("name", dev_id)
         if not self.api.can_bridge():
             if not self.api.can_web():
-                raise NukiError("Neither bridge nor web API configured")
+                raise NukiError("Neither bridge nor web API configured", key="no_connection")
             started = time.monotonic()
             await self.api.web_lock_action(self.web_id(dev_id), action)
             self._record_action(dev_id, name, action, True, 1, started, "web", None)
@@ -1203,7 +1222,10 @@ class NukiCoordinator(DataUpdateCoordinator):
                 self.failed_actions += 1
                 self._action_failed(action, err)
                 self.entry.async_start_reauth(self.hass)
-                raise NukiActionFailed(f"{name}: '{action}' failed: {err}", "not_executed", attempt) from err
+                raise NukiActionFailed(
+                    f"{name}: '{action}' failed: {err}", "not_executed", attempt,
+                    key="action_auth_failed", name=name, action=action,
+                ) from err
             except NukiError as err:
                 last_err = err
                 self.failed_actions += 1
@@ -1245,6 +1267,8 @@ class NukiCoordinator(DataUpdateCoordinator):
             f"{name}: '{action}' failed after {attempt} attempt(s): {redact(last_err)}",
             outcome,
             attempt,
+            name=name,
+            action=action,
         )
 
     def _opened_since(self, dev_id, started: float) -> bool:
@@ -1263,17 +1287,17 @@ class NukiCoordinator(DataUpdateCoordinator):
 
     async def do_reboot(self):
         if not self.api.can_bridge():
-            raise HomeAssistantError("Not supported without bridge")
+            raise NukiError("Not supported without bridge", key="bridge_required")
         await self.api.bridge_reboot()
 
     async def do_fwupdate(self):
         if not self.api.can_bridge():
-            raise HomeAssistantError("Not supported without bridge")
+            raise NukiError("Not supported without bridge", key="bridge_required")
         await self.api.bridge_fwupdate()
 
     async def do_delete_callback(self, callback_url):
         if not self.api.can_bridge():
-            raise HomeAssistantError("Not supported without bridge")
+            raise NukiError("Not supported without bridge", key="bridge_required")
         await self.api.bridge_remove_callback(callback_url)
 
     # ---- Data access --------------------------------------------------
@@ -1313,7 +1337,7 @@ class NukiCoordinator(DataUpdateCoordinator):
 
     async def update_web_auth(self, dev_id, auth: dict, changes: dict):
         if "id" not in auth:
-            raise HomeAssistantError("Invalid auth entry")
+            raise NukiError("Invalid auth entry", key="invalid_auth_entry")
         await self.api.web_update_auth(self.web_id(dev_id), auth["id"], changes)
         auth_obj = self.device_data(dev_id).get("web_auth", {}).get(auth["id"])
         if auth_obj is not None:

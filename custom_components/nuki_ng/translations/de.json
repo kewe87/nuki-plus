@@ -306,5 +306,49 @@
         "name": "Firmware"
       }
     }
+  },
+  "exceptions": {
+    "communication": {
+      "message": "Die Verbindung zur Nuki Bridge oder zur Nuki Web API ist fehlgeschlagen: {error}"
+    },
+    "action_failed": {
+      "message": "{name}: '{action}' ist nach {attempts} Versuch(en) fehlgeschlagen: {error}"
+    },
+    "action_auth_failed": {
+      "message": "{name}: '{action}' ist fehlgeschlagen, die Bridge hat den API-Token abgelehnt. Die Integration muss neu angemeldet werden."
+    },
+    "bridge_required": {
+      "message": "Das geht nur mit einer Nuki Bridge, nicht allein über die Web API."
+    },
+    "invalid_auth_entry": {
+      "message": "Diese Berechtigung gibt es nicht (mehr)."
+    },
+    "no_connection": {
+      "message": "Weder eine Nuki Bridge noch die Nuki Web API ist eingerichtet."
+    },
+    "unknown_action": {
+      "message": "Unbekannte Aktion: {action}"
+    },
+    "auth_failed": {
+      "message": "Die Nuki Bridge hat den API-Token abgelehnt: {error}"
+    },
+    "update_failed": {
+      "message": "Die Nuki-Daten konnten nicht aktualisiert werden: {error}"
+    },
+    "no_bridge_target": {
+      "message": "Für das gewählte Ziel wurde keine Nuki Bridge gefunden."
+    },
+    "no_device_target": {
+      "message": "Für das gewählte Ziel wurde kein Nuki-Gerät gefunden. Bitte ein Nuki-Schloss, einen Opener, eine Bridge oder eine ihrer Entitäten wählen."
+    },
+    "callback_url_required": {
+      "message": "Die Callback-URL fehlt."
+    },
+    "not_set_up": {
+      "message": "Es ist keine Nuki Bridge eingerichtet."
+    },
+    "open_single_device": {
+      "message": "'{action}' öffnet eine Tür und ist nur für ein einzelnes Schloss oder einen einzelnen Opener erlaubt, nicht für mehrere Geräte oder die ganze Bridge."
+    }
   }
 }

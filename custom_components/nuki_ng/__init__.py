@@ -214,7 +214,7 @@ def _bridge_coordinators(hass: HomeAssistant, call: ServiceCall):
         if coordinator not in result:
             result.append(coordinator)
     if not result:
-        raise ServiceValidationError("No Nuki bridge found for the selected target")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_bridge_target")
     return result
 
 
@@ -252,19 +252,18 @@ async def async_setup(hass: HomeAssistant, config) -> bool:
     async def _bridge_delete_callback(call: ServiceCall):
         url = call.data.get("command") or call.data.get("callback")
         if not url:
-            raise ServiceValidationError("Callback URL is required")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="callback_url_required")
         for coordinator in _bridge_coordinators(hass, call):
             await coordinator.do_delete_callback(url)
 
     async def _execute_action(call: ServiceCall) -> ServiceResponse:
         targets = _resolve_targets(hass, call)
         if not targets:
-            raise ServiceValidationError("No Nuki device found for the selected target")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_device_target")
         action = call.data["action"]
         if action in OPEN_ACTIONS and (len(targets) > 1 or any(t[2] for t in targets)):
             raise ServiceValidationError(
-                f"'{action}' opens a door and is only allowed for a single lock or "
-                "opener, not for several devices or the whole bridge"
+                translation_domain=DOMAIN, translation_key="open_single_device", translation_placeholders={"action": action}
             )
         results = []
         for coordinator, dev_id, _ in targets:
@@ -292,7 +291,7 @@ async def async_setup(hass: HomeAssistant, config) -> bool:
         targeted = any(call.data.get(key) for key in ("device_id", "entity_id", "area_id"))
         coordinators = _bridge_coordinators(hass, call) if targeted else _coordinators(hass)
         if not coordinators:
-            raise ServiceValidationError("No Nuki integration is set up")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_set_up")
         reports = []
         for coordinator in coordinators:
             report = await coordinator.async_checkup(notify=call.data["notify"])

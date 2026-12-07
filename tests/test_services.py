@@ -53,8 +53,10 @@ async def test_bridge_target_means_every_device(hass, fake, entry):
 
 
 async def test_open_only_for_a_single_device(hass, fake, entry):
-    with pytest.raises(ServiceValidationError, match="only allowed for a single"):
+    with pytest.raises(ServiceValidationError, match="only allowed for a single") as err:
         await call(hass, "execute_action", {"action": "open", "device_id": device_id(hass, entry, HARDWARE_ID)})
+    assert err.value.translation_key == "open_single_device"
+    assert err.value.translation_placeholders == {"action": "open"}
     both = [device_id(hass, entry, LOCK_ID), device_id(hass, entry, OPENER_ID)]
     with pytest.raises(ServiceValidationError, match="only allowed for a single"):
         await call(hass, "execute_action", {"action": "electric_strike_actuation", "device_id": both})
@@ -107,7 +109,7 @@ async def test_bridge_maintenance(hass, fake, entry):
     fake.callbacks.append({"id": 9, "url": "http://other/cb"})
     await call(hass, "bridge_delete_callback", {"device_id": bridge, "command": "http://other/cb"})
     assert fake.callbacks == []
-    with pytest.raises(ServiceValidationError, match="Callback URL is required"):
+    with pytest.raises(ServiceValidationError, match="callback URL is required"):
         await call(hass, "bridge_delete_callback", {"device_id": bridge})
     with pytest.raises(ServiceValidationError, match="No Nuki bridge found"):
         await call(hass, "bridge_reboot", {"device_id": "nonexistent"})
@@ -126,7 +128,7 @@ async def test_checkup_service(hass, fake, entry):
 
 async def test_checkup_without_entries(hass, fake, entry):
     await hass.config_entries.async_unload(entry.entry_id)
-    with pytest.raises(ServiceValidationError, match="No Nuki integration is set up"):
+    with pytest.raises(ServiceValidationError, match="No Nuki bridge is set up"):
         await call(hass, "checkup", {})
 
 

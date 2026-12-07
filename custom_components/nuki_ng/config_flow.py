@@ -193,7 +193,11 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return OptionsFlowHandler()
 
 
-class OptionsFlowHandler(config_entries.OptionsFlow):
+# Reloads the entry when the options change (HA >= 2025.8, older versions use an update listener).
+_OptionsFlow = getattr(config_entries, "OptionsFlowWithReload", config_entries.OptionsFlow)
+
+
+class OptionsFlowHandler(_OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         current = {**self.config_entry.data, **self.config_entry.options}

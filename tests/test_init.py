@@ -1,0 +1,163 @@
+"""Setting up, unloading and reloading an entry, and the device housekeeping."""
+
+import logging
+
+from homeassistant.components import webhook
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers import device_registry as dr
+
+from custom_components.nuki_ng import (
+    _remove_legacy_devices,
+    async_remove_config_entry_device,
+)
+from custom_components.nuki_ng.constants import CONF_WEBHOOK_ID, DOMAIN
+
+from .conftest import (
+    HARDWARE_ID,
+    HOOK_ID,
+    LOCK_ID,
+    OPENER_ID,
+    TOKEN,
+    Reply,
+    connect_error,
+    make_entry,
+    setup_entry,
+)
+
+
+async def test_setup_registers_webhook_callback_and_devices(hass, fake, entry):
+    assert entry.state is ConfigEntryState.LOADED
+    assert HOOK_ID in hass.data["webhook"]
+    assert fake.callbacks == [{"id": 0, "url": f"http://192.168.1.10:8123/api/webhook/{HOOK_ID}"}]
+    devices = {d.name: d for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)}
+    assert set(devices) == {"Nuki Haustür", "Nuki Eingang", "Nuki Bridge"}
+    assert devices["Nuki Haustür"].model == "Nuki Smart Lock 3.0 (Pro)"
+    assert devices["Nuki Eingang"].model == "Nuki Opener"
+    assert devices["Nuki Bridge"].model == "Hardware Bridge"
+    assert devices["Nuki Bridge"].sw_version == "2.14.0"
+    # The encrypted token works, so no other kind was tried
+    assert all("ctoken" in q for _, path, q, _ in fake.calls if path == "/info")
+
+
+async def test_old_entry_gets_a_secret_webhook_id_and_unique_id(hass, fake):
+    entry = make_entry(unique_id=None)
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, data={k: v for k, v in entry.data.items() if k != CONF_WEBHOOK_ID})
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert len(entry.data[CONF_WEBHOOK_ID]) == 64
+    assert entry.unique_id == str(HARDWARE_ID)
+
+
+async def test_unique_id_is_not_taken_from_another_entry(hass, fake):
+    make_entry(data={"address": "10.0.0.9"}).add_to_hass(hass)
+    entry = await setup_entry(hass, make_entry(unique_id=None, data={CONF_WEBHOOK_ID: "e" * 64}))
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.unique_id is None
+
+
+async def test_unreachable_bridge_retries_setup_and_cleans_up(hass, fake):
+    fake.queue("/info", connect_error())
+    entry = await setup_entry(hass)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert HOOK_ID not in hass.data.get("webhook", {})
+
+
+async def test_rejected_token_starts_reauth(hass, fake):
+    fake.auth_modes = set()
+    entry = await setup_entry(hass)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert [f["context"]["source"] for f in hass.config_entries.flow.async_progress_by_handler(DOMAIN)] == ["reauth"]
+
+
+async def test_auto_mode_falls_back_to_hashed_token(hass, fake, caplog):
+    fake.auth_modes = {"hashed"}
+    with caplog.at_level(logging.WARNING):
+        entry = await setup_entry(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.api.active_auth == "hashed"
+    assert "using the hashed token instead" in caplog.text
+    # every later request uses the hashed token right away
+    assert all("hash" in q for _, path, q, _ in fake.calls[-3:] if path in ("/list", "/log"))
+
+
+async def test_fixed_auth_mode_is_used_directly(hass, fake):
+    fake.auth_modes = {"plain"}
+    entry = await setup_entry(hass, options={"auth_mode": "plain"})
+    assert entry.state is ConfigEntryState.LOADED
+    assert len(fake.requests("/info")) == 1
+
+
+async def test_unload_removes_the_callback_and_webhook(hass, fake, entry):
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.NOT_LOADED
+    assert fake.callbacks == []
+    assert HOOK_ID not in hass.data["webhook"]
+    assert getattr(entry, "runtime_data", None) is None
+
+
+async def test_unload_survives_a_bridge_failure(hass, fake, entry):
+    fake.queue("/callback/list", Reply(500, text="err"))
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_legacy_devices_are_removed(hass, fake):
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    dev_reg = dr.async_get(hass)
+    old = dev_reg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("id", LOCK_ID)}, name="old lock")
+    stale = dev_reg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("id", 1234)}, name="gone")
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert dev_reg.async_get(old.id) is None
+    # A leftover of a device the bridge no longer knows stays until deleted by the user
+    assert dev_reg.async_get(stale.id) is not None
+    assert await async_remove_config_entry_device(hass, entry, dev_reg.async_get(stale.id))
+
+
+def _device(hass, entry, nuki_id):
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        if (DOMAIN, nuki_id) in device.identifiers:
+            return device
+    raise AssertionError(nuki_id)
+
+
+async def test_only_vanished_devices_can_be_deleted(hass, fake, entry):
+    lock = _device(hass, entry, LOCK_ID)
+    assert not await async_remove_config_entry_device(hass, entry, lock)
+    del fake.devices[OPENER_ID]
+    await entry.runtime_data.async_refresh()
+    opener = _device(hass, entry, OPENER_ID)
+    assert await async_remove_config_entry_device(hass, entry, opener)
+    # Without a running coordinator everything may go
+    entry.runtime_data, coordinator = None, entry.runtime_data
+    assert await async_remove_config_entry_device(hass, entry, lock)
+    entry.runtime_data = coordinator
+
+
+async def test_legacy_cleanup_keeps_current_devices(hass, fake, entry):
+    dev_reg = dr.async_get(hass)
+    before = len(dr.async_entries_for_config_entry(dev_reg, entry.entry_id))
+    _remove_legacy_devices(hass, entry, entry.runtime_data)
+    assert len(dr.async_entries_for_config_entry(dev_reg, entry.entry_id)) == before
+
+
+async def test_reauth_reloads_without_update_listener(hass, fake, entry, caplog):
+    """HA 2026.12 no longer reloads after re-authentication when an update listener exists."""
+    assert not entry.update_listeners
+    old = entry.runtime_data
+    result = await entry.start_reauth_flow(hass)
+    await hass.config_entries.flow.async_configure(result["flow_id"], {"token": TOKEN})
+    await hass.async_block_till_done()
+    assert entry.runtime_data is not old
+    assert "update listener" not in caplog.text
+
+
+async def test_webhook_handler_is_registered_local_only(hass, fake, entry):
+    info = hass.data["webhook"][HOOK_ID]
+    assert info.local_only is True
+    assert info.allowed_methods == {"POST", "HEAD"}
+    webhook.async_unregister(hass, HOOK_ID)

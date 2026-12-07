@@ -8,6 +8,7 @@ import secrets
 import voluptuous as vol
 
 from homeassistant.components.diagnostics import async_redact_data
+from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -63,7 +64,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
 
     _remove_legacy_devices(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    if not hasattr(config_entries, "OptionsFlowWithReload"):  # pragma: no cover - HA < 2025.8
+        # Newer versions reload through the options flow: HA 2026.12 drops
+        # support for an update listener next to the reload after re-authentication.
+        entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 
 
@@ -101,7 +105,7 @@ async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEnt
     return not ids & _current_ids(coordinator) or not any(ident[0] == DOMAIN for ident in device.identifiers)
 
 
-async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry):
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry):  # pragma: no cover - HA < 2025.8
     await hass.config_entries.async_reload(entry.entry_id)
 
 

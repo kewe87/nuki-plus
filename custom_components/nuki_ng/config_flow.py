@@ -7,7 +7,7 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import section
+from homeassistant.data_entry_flow import AbortFlow, section
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -166,9 +166,8 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             _, unique_id, err = await _validate(self.hass, config)
             if err:
                 errors["base"] = err
-            elif entry.unique_id and unique_id and unique_id != entry.unique_id:
-                errors["base"] = "wrong_bridge"
             else:
+                await self._abort_if_other_bridge(entry, unique_id)
                 return self.async_update_reload_and_abort(
                     entry,
                     data_updates={
@@ -186,6 +185,62 @@ class NukiNGConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders={"name": entry.title},
         )
+
+    async def async_step_reconfigure(self, user_input=None):
+        """Change the bridge address and the tokens of an entry."""
+        entry = self._get_reconfigure_entry()
+        errors = {}
+        address = entry.data.get("address", "")
+        if user_input is not None:
+            address = (user_input.get("address") or "").strip()
+            config = {**entry.data, **entry.options, "address": address}
+            for key in ("token", "web_token"):
+                if user_input.get(key):
+                    config[key] = user_input[key]
+            if not config.get("token") and not config.get("web_token"):
+                errors["base"] = "no_token"
+            elif config.get("token") and not address:
+                errors["base"] = "no_bridge_url"
+            else:
+                _, unique_id, err = await _validate(self.hass, config)
+                if err:
+                    errors["base"] = err
+                else:
+                    await self._abort_if_other_bridge(entry, unique_id)
+                    return self.async_update_reload_and_abort(
+                        entry,
+                        unique_id=entry.unique_id or unique_id,
+                        data_updates={
+                            "address": address,
+                            "token": config.get("token", ""),
+                            "web_token": config.get("web_token", ""),
+                        },
+                    )
+        schema = vol.Schema({
+            vol.Optional("address", default=address): TEXT,
+            vol.Optional("token"): PASSWORD,
+            vol.Optional("web_token"): PASSWORD,
+        })
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"name": entry.title},
+        )
+
+    async def _abort_if_other_bridge(self, entry, unique_id: str | None) -> None:
+        """Abort when the token or address belongs to another bridge than the entry."""
+        if not unique_id:
+            return
+        if entry.unique_id:
+            await self.async_set_unique_id(unique_id)
+            self._abort_if_unique_id_mismatch(reason="wrong_bridge")
+        elif any(
+            other.unique_id == unique_id
+            for other in self._async_current_entries(include_ignore=False)
+            if other.entry_id != entry.entry_id
+        ):
+            raise AbortFlow("already_configured")
 
     @staticmethod
     @callback

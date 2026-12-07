@@ -21,6 +21,15 @@
           "token": "Bridge API token",
           "web_token": "Web API token (optional)"
         }
+      },
+      "reconfigure": {
+        "title": "Change {name}",
+        "description": "Change the address of the Nuki bridge or the API tokens. Leave a token empty to keep it.",
+        "data": {
+          "address": "Nuki bridge hostname or IP address (optional :port)",
+          "token": "Bridge API token",
+          "web_token": "Web API token (optional)"
+        }
       }
     },
     "error": {
@@ -30,12 +39,13 @@
       "invalid_web_token": "Error communicating with Nuki Web API",
       "no_token": "Either Bridge token or Web API token is required",
       "no_bridge_url": "Bridge address is required",
-      "https_not_supported": "Bridge doesn't support HTTPS callbacks. Please make your Home Assistant accessible via HTTP",
-      "wrong_bridge": "This token belongs to a different bridge"
+      "https_not_supported": "Bridge doesn't support HTTPS callbacks. Please make your Home Assistant accessible via HTTP"
     },
     "abort": {
       "already_configured": "This bridge is already configured",
-      "reauth_successful": "Re-authentication was successful"
+      "reauth_successful": "Re-authentication was successful",
+      "wrong_bridge": "This address or token belongs to a different bridge",
+      "reconfigure_successful": "The settings were changed"
     }
   },
   "options": {

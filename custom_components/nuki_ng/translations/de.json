@@ -21,6 +21,15 @@
           "token": "Bridge-API-Token",
           "web_token": "Web-API-Token (optional)"
         }
+      },
+      "reconfigure": {
+        "title": "{name} ändern",
+        "description": "Adresse der Nuki Bridge oder die API-Tokens ändern. Ein leeres Token-Feld behält das bisherige Token.",
+        "data": {
+          "address": "Hostname oder IP der Nuki Bridge (optional :Port)",
+          "token": "Bridge-API-Token",
+          "web_token": "Web-API-Token (optional)"
+        }
       }
     },
     "error": {
@@ -30,12 +39,13 @@
       "invalid_web_token": "Fehler bei der Kommunikation mit der Nuki Web API",
       "no_token": "Bridge-Token oder Web-API-Token ist erforderlich",
       "no_bridge_url": "Bridge-Adresse ist erforderlich",
-      "https_not_supported": "Die Bridge unterstützt keine HTTPS-Callbacks. Home Assistant muss per HTTP erreichbar sein",
-      "wrong_bridge": "Dieses Token gehört zu einer anderen Bridge"
+      "https_not_supported": "Die Bridge unterstützt keine HTTPS-Callbacks. Home Assistant muss per HTTP erreichbar sein"
     },
     "abort": {
       "already_configured": "Diese Bridge ist bereits eingerichtet",
-      "reauth_successful": "Neuanmeldung erfolgreich"
+      "reauth_successful": "Neuanmeldung erfolgreich",
+      "wrong_bridge": "Diese Adresse oder dieses Token gehört zu einer anderen Bridge",
+      "reconfigure_successful": "Die Einstellungen wurden geändert"
     }
   },
   "options": {
@@ -330,7 +340,7 @@
       "message": "{name}: '{action}' ist nach {attempts} Versuch(en) fehlgeschlagen: {error}"
     },
     "action_auth_failed": {
-      "message": "{name}: '{action}' ist fehlgeschlagen, die Bridge hat den API-Token abgelehnt. Die Integration muss neu angemeldet werden."
+      "message": "{name}: '{action}' ist fehlgeschlagen, die Bridge hat das API-Token abgelehnt. Die Integration muss neu angemeldet werden."
     },
     "bridge_required": {
       "message": "Das geht nur mit einer Nuki Bridge, nicht allein über die Web API."
@@ -345,7 +355,7 @@
       "message": "Unbekannte Aktion: {action}"
     },
     "auth_failed": {
-      "message": "Die Nuki Bridge hat den API-Token abgelehnt: {error}"
+      "message": "Die Nuki Bridge hat das API-Token abgelehnt: {error}"
     },
     "update_failed": {
       "message": "Die Nuki-Daten konnten nicht aktualisiert werden: {error}"

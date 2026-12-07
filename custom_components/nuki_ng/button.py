@@ -57,7 +57,6 @@ class NukiCheckupButton(NukiBridge, ButtonEntity):
         self.set_id("checkup")
         self.set_name("Check-up")
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        self._attr_icon = "mdi:stethoscope"
 
     async def async_press(self) -> None:
         await self.coordinator.async_checkup(notify=True)

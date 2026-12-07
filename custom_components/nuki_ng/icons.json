@@ -1,0 +1,105 @@
+{
+  "entity": {
+    "button": {
+      "check_up": {
+        "default": "mdi:stethoscope"
+      }
+    },
+    "select": {
+      "ring_suppression": {
+        "default": "mdi:bell-cancel"
+      }
+    },
+    "sensor": {
+      "state": {
+        "default": "mdi:door"
+      },
+      "door_state": {
+        "default": "mdi:door"
+      },
+      "last_log": {
+        "default": "mdi:history"
+      },
+      "last_unlock_user": {
+        "default": "mdi:account-lock-open"
+      },
+      "failed_actions": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "health": {
+        "default": "mdi:stethoscope",
+        "state": {
+          "warning": "mdi:alert-outline",
+          "problem": "mdi:alert-circle"
+        }
+      },
+      "data_errors_24h": {
+        "default": "mdi:flash-alert-outline"
+      },
+      "bluetooth_drops_24h": {
+        "default": "mdi:bluetooth-off"
+      },
+      "last_action_duration": {
+        "default": "mdi:timer-outline"
+      }
+    },
+    "switch": {
+      "auto_lock": {
+        "default": "mdi:lock-clock"
+      },
+      "button_enabled": {
+        "default": "mdi:gesture-tap-button"
+      },
+      "ring_suppression": {
+        "default": "mdi:bell-cancel"
+      },
+      "ring_suppression_ring_to_open": {
+        "default": "mdi:bell-cancel"
+      },
+      "ring_suppression_continuous_mode": {
+        "default": "mdi:bell-cancel"
+      },
+      "continuous_mode": {
+        "default": "mdi:lock-check",
+        "state": {
+          "on": "mdi:lock-open-check"
+        }
+      },
+      "auth_entry": {
+        "default": "mdi:account-question"
+      },
+      "auth_entry_app": {
+        "default": "mdi:devices"
+      },
+      "auth_entry_bridge": {
+        "default": "mdi:network"
+      },
+      "auth_entry_fob": {
+        "default": "mdi:remote"
+      },
+      "auth_entry_keypad": {
+        "default": "mdi:focus-field"
+      },
+      "auth_entry_code": {
+        "default": "mdi:form-textbox-password"
+      }
+    }
+  },
+  "services": {
+    "bridge_reboot": {
+      "service": "mdi:restart"
+    },
+    "bridge_fwupdate": {
+      "service": "mdi:update"
+    },
+    "bridge_delete_callback": {
+      "service": "mdi:link-off"
+    },
+    "execute_action": {
+      "service": "mdi:lock-smart"
+    },
+    "checkup": {
+      "service": "mdi:stethoscope"
+    }
+  }
+}

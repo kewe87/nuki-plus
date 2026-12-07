@@ -37,13 +37,19 @@ async def async_setup_entry(
     return True
 
 
+# Nuki Web API authorization types
+AUTH_KINDS = {0: "app", 1: "bridge", 2: "fob", 3: "keypad", 13: "code"}
+
+
 class AuthEntry(NukiEntity, SwitchEntity):
 
     def __init__(self, coordinator, device_id, auth_id):
         super().__init__(coordinator, device_id)
         self.auth_id = auth_id
         self.set_id("switch", f"{auth_id}_auth_entry")
-        self._attr_translation_key = "auth_entry"
+        # The kind of authorization picks the icon (icons.json), the name is the same for all.
+        kind = AUTH_KINDS.get(self.auth_data.get("type", -1))
+        self._attr_translation_key = f"auth_entry_{kind}" if kind else "auth_entry"
 
     @property
     def translation_placeholders(self):
@@ -56,17 +62,6 @@ class AuthEntry(NukiEntity, SwitchEntity):
     @property
     def is_on(self):
         return self.auth_data.get("enabled") == True
-
-    @property
-    def icon(self):
-        mapping = {
-            0: "mdi:devices",
-            1: "mdi:network",
-            2: "mdi:remote",
-            3: "mdi:focus-field",
-            13: "mdi:form-textbox-password"
-        }
-        return mapping.get(self.auth_data.get("type", -1), "mdi:account-question")
 
     @property
     def available(self):
@@ -103,7 +98,6 @@ class LockAutoLock(NukiEntity, SwitchEntity):
         super().__init__(coordinator, device_id)
         self.set_id("switch", "auto_lock")
         self.set_name("Auto lock")
-        self._attr_icon = "mdi:lock-clock"
 
     @property
     def is_on(self):
@@ -124,7 +118,6 @@ class LockButtonEnabled(NukiEntity, SwitchEntity):
         super().__init__(coordinator, device_id)
         self.set_id("switch", "button_enabled")
         self.set_name("Button Enabled")
-        self._attr_icon = "mdi:gesture-tap-button"
 
     @property
     def is_on(self):
@@ -173,7 +166,6 @@ class OpenerRingSuppression(OpenerRingSuppressionSwitch):
         super().__init__(coordinator, device_id, NukiOpenerRingSuppressionEntity.SUP_RING)
         self.set_id("switch", "ring_suppression")
         self.set_name("Ring suppression")
-        self._attr_icon = "mdi:bell-cancel"
 
 
 class OpenerRingSuppressionRTO(OpenerRingSuppressionSwitch):
@@ -182,7 +174,6 @@ class OpenerRingSuppressionRTO(OpenerRingSuppressionSwitch):
         super().__init__(coordinator, device_id, NukiOpenerRingSuppressionEntity.SUP_RTO)
         self.set_id("switch", "ring_suppression_rto")
         self.set_name("Ring suppression (Ring to Open)")
-        self._attr_icon = "mdi:bell-cancel"
 
 
 class OpenerRingSuppressionCM(OpenerRingSuppressionSwitch):
@@ -191,7 +182,6 @@ class OpenerRingSuppressionCM(OpenerRingSuppressionSwitch):
         super().__init__(coordinator, device_id, NukiOpenerRingSuppressionEntity.SUP_CM)
         self.set_id("switch", "ring_suppression_cm")
         self.set_name("Ring suppression (Continuous Mode)")
-        self._attr_icon = "mdi:bell-cancel"
 
 
 class OpenerContinuousMode(NukiEntity, SwitchEntity):
@@ -207,10 +197,6 @@ class OpenerContinuousMode(NukiEntity, SwitchEntity):
         # it could be turned on by scenes, groups or voice assistants without
         # the PIN protection of the lock entity, so it is opt-in.
         return False
-
-    @property
-    def icon(self) -> str | None:
-        return "mdi:lock-open-check" if self.is_on else "mdi:lock-check"
 
     @property
     def is_on(self):

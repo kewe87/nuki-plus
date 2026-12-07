@@ -299,6 +299,21 @@
       },
       "auth_entry": {
         "name": "Berechtigung: {name}"
+      },
+      "auth_entry_app": {
+        "name": "Berechtigung: {name}"
+      },
+      "auth_entry_bridge": {
+        "name": "Berechtigung: {name}"
+      },
+      "auth_entry_fob": {
+        "name": "Berechtigung: {name}"
+      },
+      "auth_entry_keypad": {
+        "name": "Berechtigung: {name}"
+      },
+      "auth_entry_code": {
+        "name": "Berechtigung: {name}"
       }
     },
     "update": {

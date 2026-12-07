@@ -56,7 +56,6 @@ class NukiOpenerRingSuppressionSelect(NukiOpenerRingSuppressionEntity, SelectEnt
         super().__init__(coordinator, device_id)
         self.set_id("select", "ring_suppression")
         self.set_name("Ring suppression")
-        self._attr_icon = "mdi:bell-cancel"
 
     @property
     def current_option(self) -> str | None:

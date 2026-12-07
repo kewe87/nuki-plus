@@ -76,7 +76,6 @@ class LockState(NukiEntity, SensorEntity):
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "state")
         self.set_name("State")
-        self._attr_icon = "mdi:door"
 
     @property
     def native_value(self):
@@ -113,7 +112,6 @@ class DoorSensorState(NukiEntity, SensorEntity):
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "door_state")
         self.set_name("Door State")
-        self._attr_icon = "mdi:door"
 
     @property
     def native_value(self):
@@ -129,7 +127,6 @@ class DoorSecurityState(NukiEntity, SensorEntity):
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "door_security_state")
         self.set_name("Door Security State")
-        self._attr_icon = "mdi:door-closed-lock"
 
     @property
     def icon(self):
@@ -218,7 +215,6 @@ class LastLog(NukiEntity, SensorEntity):
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "last_log")
         self.set_name("Last Log")
-        self._attr_icon = "mdi:history"
 
     @property
     def native_value(self):
@@ -243,7 +239,6 @@ class LastUnlockUser(NukiEntity, SensorEntity):
         super().__init__(coordinator, device_id)
         self.set_id("sensor", "last_unlock_user")
         self.set_name("Last Unlock user")
-        self._attr_icon = "mdi:account-lock-open"
 
     @property
     def native_value(self):
@@ -286,7 +281,6 @@ class BridgeFailedActions(NukiBridge, SensorEntity):
         self.set_name("Failed Actions")
         self._attr_state_class = SensorStateClass.TOTAL_INCREASING
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        self._attr_icon = "mdi:alert-circle-outline"
 
     @property
     def native_value(self):
@@ -307,7 +301,6 @@ class BridgeHealth(NukiBridge, SensorEntity):
         self._attr_device_class = SensorDeviceClass.ENUM
         self._attr_options = [health.OK, health.WARNING, health.PROBLEM]
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        self._attr_icon = "mdi:stethoscope"
 
     @property
     def native_value(self):
@@ -333,7 +326,6 @@ class BridgeDataErrors(NukiBridge, SensorEntity):
         self.set_name("Data Errors 24h")
         self._attr_state_class = SensorStateClass.MEASUREMENT
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        self._attr_icon = "mdi:flash-alert-outline"
 
     @property
     def native_value(self):
@@ -357,7 +349,6 @@ class BluetoothDrops(NukiEntity, SensorEntity):
         self.set_name("Bluetooth Drops 24h")
         self._attr_state_class = SensorStateClass.MEASUREMENT
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        self._attr_icon = "mdi:bluetooth-off"
 
     @property
     def native_value(self):
@@ -375,7 +366,6 @@ class LastAction(NukiEntity, SensorEntity):
         self._attr_native_unit_of_measurement = "s"
         self._attr_state_class = SensorStateClass.MEASUREMENT
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        self._attr_icon = "mdi:timer-outline"
 
     @property
     def native_value(self):

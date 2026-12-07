@@ -233,11 +233,14 @@ async def test_auth_entries(hass, fake, entry):
     kevin = state(hass, "switch", LOCK_ID, "auth1_auth_entry")
     assert kevin.state == "on"
     assert kevin.name == "Nuki Haustür Authorization: Kevin"
-    assert kevin.attributes["icon"] == "mdi:devices"
+    registry = er.async_get(hass)
+    # the kind of authorization picks the icon in icons.json
+    assert registry.async_get(kevin.entity_id).translation_key == "auth_entry_app"
     assert kevin.attributes["Lock count"] == 5
     code = state(hass, "switch", LOCK_ID, "auth2_auth_entry")
     assert code.state == "off"
-    assert code.attributes["icon"] == "mdi:form-textbox-password"
+    assert registry.async_get(code.entity_id).translation_key == "auth_entry_code"
+    assert code.name == "Nuki Haustür Authorization: Code"
 
     await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: kevin.entity_id}, blocking=True)
     post = fake.requests(f"/smartlock/{WEB_LOCK_ID}/auth/auth1", "POST")
@@ -319,13 +322,11 @@ async def test_continuous_mode_switch(hass, fake, entry):
     await enable_all(hass, entry)
     switch = state(hass, "switch", OPENER_ID, "continuous_mode")
     assert switch.state == "off"
-    assert switch.attributes["icon"] == "mdi:lock-check"
     await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: switch.entity_id}, blocking=True)
     assert actions(fake) == [(OPENER_ID, 4)]
     await entry.runtime_data.async_refresh()
     switch = hass.states.get(switch.entity_id)
     assert switch.state == "on"
-    assert switch.attributes["icon"] == "mdi:lock-open-check"
     await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: switch.entity_id}, blocking=True)
     assert actions(fake)[-1] == (OPENER_ID, 5)
 

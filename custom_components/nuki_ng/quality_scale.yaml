@@ -49,7 +49,11 @@ rules:
   entity-disabled-by-default: done
   entity-translations: done
   exception-translations: done
-  icon-translations: todo
+  icon-translations:
+    status: done
+    comment: |
+      All icons are in icons.json, except the door security state: its state values
+      ("Closed & Locked", ...) are no slugs, and changing them would break automations.
   reconfiguration-flow: todo
   repair-issues: done
   stale-devices: done

@@ -53,3 +53,20 @@ def test_german_has_the_same_keys_and_placeholders():
 
     for section in ("exceptions", "issues"):
         walk(english[section], german[section], section)
+
+
+def test_icons_belong_to_translated_entities_and_services():
+    icons = json.loads((ROOT / "icons.json").read_text(encoding="utf-8"))
+    entities = _load("strings.json")["entity"]
+    for platform, keys in icons["entity"].items():
+        assert set(keys) <= set(entities[platform]), platform
+    services = set(re.findall(r"^([a-z_]+):", (ROOT / "services.yaml").read_text(encoding="utf-8"), re.M))
+    assert set(icons["services"]) == services
+
+
+def test_no_icons_in_code_except_door_security_state():
+    """Icons live in icons.json; the door security state keeps its own (its states are no slugs)."""
+    for path in ROOT.glob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        assert "_attr_icon" not in source, path.name
+        assert source.count("def icon(") == (1 if path.name == "sensor.py" else 0), path.name

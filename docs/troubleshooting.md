@@ -2,7 +2,7 @@
 
 # Troubleshooting guide
 
-The door opens only after a few seconds, a command does not go through, or the bridge keeps restarting? nuki_ng helps you find out why. This guide explains what the integration watches, how to use the check-up and what usually lies behind each finding.
+The door opens only after a few seconds, a command does not go through, or the bridge keeps restarting? Nuki+ helps you find out why. This guide explains what the integration watches, how to use the check-up and what usually lies behind each finding.
 
 - [Quick start: check-up](#quick-start-check-up)
 - [What is checked](#what-is-checked)
@@ -14,7 +14,7 @@ The door opens only after a few seconds, a command does not go through, or the b
 
 ## Quick start: check-up
 
-**Settings → Devices & services → Nuki Lock → device *Nuki Bridge* → press *Check-up*.**
+**Settings → Devices & services → Nuki+ → device *Nuki Bridge* → press *Check-up*.**
 
 A notification "Checking …" appears right away. After a few seconds it is replaced by the report, problems first, in the language of Home Assistant (German or English):
 
@@ -67,14 +67,14 @@ The bridge *Health* sensor always shows the worst finding of what is already kno
 
 ### Where the Bluetooth numbers come from
 
-The bridge keeps a short log of its own (`/log`). Every 10 minutes nuki_ng reads the newest 100 entries and remembers what is new:
+The bridge keeps a short log of its own (`/log`). Every 10 minutes Nuki+ reads the newest 100 entries and remembers what is new:
 
 - **Bluetooth drop** (`BLE-EarlyDisconnect`): the connection to the device broke off during a command. The bridge usually retries by itself. That costs seconds but otherwise stays invisible. The bridge writes one entry per attempt; entries of one device within a minute count as one drop.
 - **Bluetooth failure** (`BLE-RebootBLEFailed` and others): the bridge gives up on Bluetooth and restarts. No command works for 15–20 s.
 - **Data error** (`UartCRCError`): broken data between the WiFi and the Bluetooth chip of the bridge. Almost always the power supply.
 - **Restart** (`System-Startup`).
 
-Larger reads make the bridge hang, so nuki_ng reads little and rarely on purpose. If the bridge log runs over between two reads, single entries are missed (noted in the debug log). The numbers are then rather too low than too high.
+Larger reads make the bridge hang, so Nuki+ reads little and rarely on purpose. If the bridge log runs over between two reads, single entries are missed (noted in the debug log). The numbers are then rather too low than too high.
 
 ## Typical causes
 
@@ -121,7 +121,7 @@ Example: how fast does the door open? Put the `…_last_action_duration` sensor 
 **Home Assistant log:** new Bluetooth problems, retried commands and check-up findings are written at the chosen *log level for problems*:
 
 - **Warning** (default): shows up in the log without further settings.
-- **Info** or **Debug**: only shows up when that level is active for the integration. To troubleshoot with every detail: *Settings → Devices & services → Nuki Lock → ⋮ → Enable debug logging*, reproduce the problem, then disable it again. Home Assistant then offers the log file for download.
+- **Info** or **Debug**: only shows up when that level is active for the integration. To troubleshoot with every detail: *Settings → Devices & services → Nuki+ → ⋮ → Enable debug logging*, reproduce the problem, then disable it again. Home Assistant then offers the log file for download.
 
 Failed commands are always reported by Home Assistant as an error of the action, independent of this.
 
@@ -131,7 +131,7 @@ Failed commands are always reported by Home Assistant as an error of the action,
 
 ## Settings
 
-*Settings → Devices & services → Nuki Lock → Configure → section Diagnostics*
+*Settings → Devices & services → Nuki+ → Configure → section Diagnostics*
 
 | Option | Default | Effect |
 |---|---|---|
@@ -147,5 +147,5 @@ The check-up and the command statistics are always available. The check-up asks 
 If none of this helps, please open an [issue](https://github.com/kewe87/hass_nuki_ng/issues) and attach:
 
 1. the check-up report (text of the notification),
-2. the diagnostics: *Settings → Devices & services → Nuki Lock → ⋮ → Download diagnostics*. Tokens and addresses are removed. It contains the Bluetooth history of the last 24 h and the command statistics.
+2. the diagnostics: *Settings → Devices & services → Nuki+ → ⋮ → Download diagnostics*. Tokens and addresses are removed. It contains the Bluetooth history of the last 24 h and the command statistics.
 3. a debug log if needed (see above).

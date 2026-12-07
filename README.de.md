@@ -1,6 +1,6 @@
 [English](README.md) · **Deutsch**
 
-# Nuki Lock (nuki_ng)
+# Nuki+
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![Lizenz: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -15,11 +15,13 @@ Smart Locks und Opener, lokaler Push über die Nuki Bridge, optional die Nuki We
 > Kostenloses, inoffizielles Hobbyprojekt – nicht mit der Nuki Home Solutions GmbH verbunden, nicht von ihr unterstützt oder empfohlen.
 > Name und Logo von Nuki © Nuki Home Solutions GmbH, siehe [Rechtlicher Hinweis](#rechtlicher-hinweis).
 
-## Warum nuki_ng?
+**Früher nuki_ng** – dieselbe Integration, dieselben Entitäts-IDs, nichts zu tun.
 
-Verglichen mit der in Home Assistant eingebauten **Core**-Integration und mit **kvj**, dem Projekt, auf dem nuki_ng basiert:
+## Warum Nuki+?
 
-| Sicherheit | Core | kvj | **nuki_ng** |
+Verglichen mit der in Home Assistant eingebauten **Core**-Integration und mit **kvj**, dem Projekt, auf dem Nuki+ basiert:
+
+| Sicherheit | Core | kvj | **Nuki+** |
 |---|:-:|:-:|:-:|
 | Verschlüsseltes Token | ☑️ ¹ | ❌ | ✅ |
 | Push nur von der Bridge | ❌ | ❌ | ✅ |
@@ -28,7 +30,7 @@ Verglichen mit der in Home Assistant eingebauten **Core**-Integration und mit **
 | Kein „alle öffnen“ | ➖ | ❌ | ✅ |
 | Wartung nur für Admins | ➖ | ❌ | ✅ |
 
-| Zuverlässigkeit | Core | kvj | **nuki_ng** |
+| Zuverlässigkeit | Core | kvj | **Nuki+** |
 |---|:-:|:-:|:-:|
 | Prüft Ergebnis der Aktion | ❌ | ❌ | ✅ |
 | Wiederholt bei Bridge-Ausfall | ❌ | ❌ | ✅ |
@@ -40,7 +42,7 @@ Verglichen mit der in Home Assistant eingebauten **Core**-Integration und mit **
 | Lässt fremde Callbacks in Ruhe | ✅ | ❌ | ✅ |
 | Vollständig asynchron | ❌ | ❌ | ✅ |
 
-| Funktionen | Core | kvj | **nuki_ng** |
+| Funktionen | Core | kvj | **Nuki+** |
 |---|:-:|:-:|:-:|
 | Web-API / Hybrid | ❌ | ✅ | ✅ |
 | Klingel-Event | ❌ | ❌ | ✅ |
@@ -59,7 +61,7 @@ Core = Home Assistant 2026.11 (pynuki 1.6.3), kvj = kvj/hass_nuki_ng 0.5.5, am Q
 **Umstieg von kvj ohne Aufwand:** gleiche Domain, gleiche Entitäts-IDs.
 
 > [!TIP]
-> **Danke, Konstantin!** nuki_ng begann als [kvj/hass_nuki_ng](https://github.com/kvj/hass_nuki_ng) von Konstantin ([kvj](https://github.com/kvj)).
+> **Danke, Konstantin!** Nuki+ begann als [kvj/hass_nuki_ng](https://github.com/kvj/hass_nuki_ng) von Konstantin ([kvj](https://github.com/kvj)).
 > Seine Arbeit hat das Fundament gelegt – Bridge-Callbacks, Web-API-Anbindung und das Entitätsmodell – und vielen Nuki-Nutzern seit 2021 gute Dienste geleistet. Danke für diese tolle Arbeit!
 > Dieses Projekt ist eine verbesserte, eigenständig weiterentwickelte Fortführung davon (seit 0.7.0), veröffentlicht unter derselben MIT-Lizenz.
 > Der ursprüngliche Copyright- und Lizenzhinweis bleibt in [LICENSE](LICENSE) erhalten.
@@ -90,10 +92,10 @@ Core = Home Assistant 2026.11 (pynuki 1.6.3), kvj = kvj/hass_nuki_ng 0.5.5, am Q
 
 [![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=kewe87&repository=hass_nuki_ng&category=integration)
 
-1. In HACS nach **Nuki Lock** (von kewe87) suchen und installieren
+1. In HACS nach **Nuki+** (von kewe87) suchen und installieren
 2. Home Assistant neu starten
 
-Falls es noch nicht auftaucht: HACS → ⋮ → *Benutzerdefinierte Repositories*, `https://github.com/kewe87/hass_nuki_ng` mit Typ *Integration* hinzufügen, dann **Nuki Lock** installieren.
+Falls es noch nicht auftaucht: HACS → ⋮ → *Benutzerdefinierte Repositories*, `https://github.com/kewe87/hass_nuki_ng` mit Typ *Integration* hinzufügen, dann **Nuki+** installieren.
 
 **Umstieg von kvj:** altes Repository in HACS entfernen (Integration behalten), dieses installieren, neu starten.
 
@@ -103,7 +105,7 @@ Benötigt Home Assistant 2024.12 oder neuer.
 
 [![Integration hinzufügen](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=nuki_ng)
 
-Nach **Nuki Lock** suchen (nicht *Nuki* – das ist die eingebaute). Die Bridge wird automatisch gefunden.
+Nach **Nuki+** suchen (nicht *Nuki* – das ist die eingebaute). Die Bridge wird automatisch gefunden.
 
 - **Bridge-Token:** Nuki-App → *Meine Geräte verwalten* → *Bridge* → HTTP-API aktivieren, Token festlegen.
 - **Web-API-Token** (optional): [web.nuki.io](https://web.nuki.io/) → *API* → *API-Token generieren*.
@@ -234,12 +236,12 @@ Probleme landen außerdem im Home-Assistant-Log (Stufe einstellbar) und, wenn ei
 
 ## Bekannte Einschränkungen
 
-- **Max. 3 Callbacks pro Bridge.** nuki_ng braucht einen freien Platz für Push-Meldungen und fasst nur den eigenen an; sind alle drei belegt, meldet das eine Reparaturmeldung.
+- **Max. 3 Callbacks pro Bridge.** Nuki+ braucht einen freien Platz für Push-Meldungen und fasst nur den eigenen an; sind alle drei belegt, meldet das eine Reparaturmeldung.
 - **Callbacks nur über HTTP.** Die Bridge kann keine HTTPS-Adressen aufrufen, Home Assistant muss im lokalen Netz per HTTP erreichbar sein.
 - **Öffnen wird für mehrere Geräte abgelehnt.** `open`, `lock_n_go_open` und `electric_strike_actuation` laufen nur für ein einzelnes Schloss oder einen einzelnen Opener, nie für mehrere Geräte oder die ganze Bridge.
 - **Web-API-Aktionen werden nur angenommen, nicht geprüft.** Ohne Bridge bestätigt der Nuki-Server nur, dass er den Befehl übernommen hat; ob das Schloss sich bewegt hat, zeigt die nächste Statusmeldung.
 - **Firmware-Updates lassen sich nicht starten.** Schlösser und Opener aktualisieren sich selbst (automatische Updates) oder über die Nuki-App; die Update-Entität zeigt nur, was neu ist.
-- **Kein Ziel per Bereich, Etage oder Label** für die nuki_ng-Aktionen: Geräte oder Entitäten direkt auswählen.
+- **Kein Ziel per Bereich, Etage oder Label** für die Nuki+-Aktionen: Geräte oder Entitäten direkt auswählen.
 
 ## Anwendungsfälle
 
@@ -260,11 +262,11 @@ actions:
 
 ## Entfernen
 
-1. *Einstellungen → Geräte & Dienste → Nuki Lock*, bei jedem Eintrag *⋮ → Löschen*. nuki_ng entfernt seinen eigenen Callback von der Bridge, andere Callbacks bleiben.
-2. In HACS **Nuki Lock** öffnen, *⋮ → Entfernen* wählen und Home Assistant neu starten.
+1. *Einstellungen → Geräte & Dienste → Nuki+*, bei jedem Eintrag *⋮ → Löschen*. Nuki+ entfernt seinen eigenen Callback von der Bridge, andere Callbacks bleiben.
+2. In HACS **Nuki+** öffnen, *⋮ → Entfernen* wählen und Home Assistant neu starten.
 3. Optional: die HTTP-API der Bridge in der Nuki-App abschalten, wenn sie sonst niemand nutzt.
 
-## Gefällt dir nuki_ng?
+## Gefällt dir Nuki+?
 
 Dann freue ich mich über einen ⭐ auf [GitHub](https://github.com/kewe87/hass_nuki_ng). Das hilft anderen, das Projekt zu finden. Fehler und Ideen gerne als [Issue](https://github.com/kewe87/hass_nuki_ng/issues).
 
@@ -279,7 +281,7 @@ Ursprüngliches Werk © 2021 Konstantin ([kvj/hass_nuki_ng](https://github.com/k
 
 ## Rechtlicher Hinweis
 
-nuki_ng ist ein kostenloses Hobbyprojekt, von Nuki-Fans für Nuki-Fans: Nuki baut großartige smarte Schlösser, und dieses Projekt möchte, dass sie sich auch in Home Assistant zuhause fühlen.
+Nuki+ ist ein kostenloses Hobbyprojekt, von Nuki-Fans für Nuki-Fans: Nuki baut großartige smarte Schlösser, und dieses Projekt möchte, dass sie sich auch in Home Assistant zuhause fühlen.
 
 Es ist **kein** offizielles Nuki-Produkt und steht in keiner Verbindung zur Nuki Home Solutions GmbH; es wird von ihr weder unterstützt noch empfohlen.
 Der Name *Nuki* und das Nuki-Logo sind Marken der Nuki Home Solutions GmbH; alle Rechte daran (auch das Urheberrecht am Logo) liegen bei Nuki. Sie dienen hier ausschließlich als Hinweis, mit welchen Geräten diese Integration funktioniert.

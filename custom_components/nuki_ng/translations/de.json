@@ -1,5 +1,5 @@
 {
-  "title": "Nuki Lock",
+  "title": "Nuki+",
   "config": {
     "step": {
       "user": {
@@ -123,7 +123,7 @@
   "issues": {
     "callback_unreachable": {
       "title": "Nuki Bridge kann keine Push-Updates senden",
-      "description": "Die Callback-URL {url} ist nicht erreichbar, Schloss- und Opener-Zustände kommen nur per Abfrage. Bitte in den Optionen der Integration Nuki Lock eine erreichbare HTTP-URL von Home Assistant eintragen (oder leer lassen für automatische Erkennung)."
+      "description": "Die Callback-URL {url} ist nicht erreichbar, Schloss- und Opener-Zustände kommen nur per Abfrage. Bitte in den Optionen der Integration Nuki+ eine erreichbare HTTP-URL von Home Assistant eintragen (oder leer lassen für automatische Erkennung)."
     },
     "callback_slots_full": {
       "title": "Nuki Bridge hat keinen freien Callback-Platz",

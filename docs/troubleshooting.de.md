@@ -2,7 +2,7 @@
 
 # Handbuch Fehlersuche
 
-Die Tür öffnet erst nach Sekunden, ein Befehl geht gar nicht durch oder die Bridge startet ständig neu? nuki_ng hilft herauszufinden, woran es liegt. Dieses Handbuch erklärt, was die Integration beobachtet, wie man den Check-up nutzt und was hinter den einzelnen Befunden meist steckt.
+Die Tür öffnet erst nach Sekunden, ein Befehl geht gar nicht durch oder die Bridge startet ständig neu? Nuki+ hilft herauszufinden, woran es liegt. Dieses Handbuch erklärt, was die Integration beobachtet, wie man den Check-up nutzt und was hinter den einzelnen Befunden meist steckt.
 
 - [Schnellstart: Check-up](#schnellstart-check-up)
 - [Was geprüft wird](#was-geprüft-wird)
@@ -14,7 +14,7 @@ Die Tür öffnet erst nach Sekunden, ein Befehl geht gar nicht durch oder die Br
 
 ## Schnellstart: Check-up
 
-**Einstellungen → Geräte & Dienste → Nuki Lock → Gerät *Nuki Bridge* → *Check-up* drücken.**
+**Einstellungen → Geräte & Dienste → Nuki+ → Gerät *Nuki Bridge* → *Check-up* drücken.**
 
 Sofort erscheint eine Benachrichtigung „wird geprüft …“. Nach ein paar Sekunden ersetzt sie der Bericht, Probleme oben, in der Sprache von Home Assistant (Deutsch oder Englisch):
 
@@ -67,14 +67,14 @@ Die *Gesundheit* der Bridge (Sensor) zeigt laufend den schlechtesten Befund aus 
 
 ### Woher die Bluetooth-Werte kommen
 
-Die Bridge führt ein kurzes eigenes Protokoll (`/log`). nuki_ng liest alle 10 Minuten die neuesten 100 Einträge und merkt sich, was neu ist:
+Die Bridge führt ein kurzes eigenes Protokoll (`/log`). Nuki+ liest alle 10 Minuten die neuesten 100 Einträge und merkt sich, was neu ist:
 
 - **Bluetooth-Abbruch** (`BLE-EarlyDisconnect`): Die Verbindung zum Gerät brach mitten im Befehl ab. Die Bridge versucht es meist selbst noch einmal. Das kostet Sekunden, bleibt aber sonst unsichtbar. Die Bridge schreibt je Versuch einen Eintrag; Einträge eines Geräts innerhalb einer Minute zählen als ein Abbruch.
 - **Bluetooth-Ausfall** (`BLE-RebootBLEFailed` u. a.): Die Bridge gibt Bluetooth auf und startet sich neu. Für 15–20 s geht dann kein Befehl.
 - **Datenfehler** (`UartCRCError`): Gestörte Daten zwischen WLAN- und Bluetooth-Chip der Bridge. Fast immer die Stromversorgung.
 - **Neustart** (`System-Startup`).
 
-Größere Abfragen bringen die Bridge zum Hängen, deshalb liest nuki_ng bewusst wenig und selten. Läuft das Bridge-Log zwischen zwei Abfragen über, fehlen einzelne Einträge (im Debug-Log vermerkt). Die Zahlen sind dann eher zu niedrig als zu hoch.
+Größere Abfragen bringen die Bridge zum Hängen, deshalb liest Nuki+ bewusst wenig und selten. Läuft das Bridge-Log zwischen zwei Abfragen über, fehlen einzelne Einträge (im Debug-Log vermerkt). Die Zahlen sind dann eher zu niedrig als zu hoch.
 
 ## Typische Ursachen
 
@@ -89,7 +89,7 @@ Größere Abfragen bringen die Bridge zum Hängen, deshalb liest nuki_ng bewusst
 | Uhrzeit weicht ab | Bridge ohne Internet, Home-Assistant-Uhr falsch | Zeit von Home Assistant prüfen, Bridge braucht Internet für die Zeit |
 | Hash- oder Klartext-Token | alte Bridge-Firmware | Firmware-Update der Bridge (Taste *Bridge-Firmware aktualisieren*) |
 
-**Wichtig bei Türöffnern:** Befehle, die eine Tür öffnen, wiederholt nuki_ng nur, wenn die Bridge sie sicher nicht ausgeführt hat. Eine Zeitüberschreitung bedeutet „vielleicht offen“ und wird nicht wiederholt. Viele solche Fälle zeigen sich im Check-up als fehlgeschlagene Befehle.
+**Wichtig bei Türöffnern:** Befehle, die eine Tür öffnen, wiederholt Nuki+ nur, wenn die Bridge sie sicher nicht ausgeführt hat. Eine Zeitüberschreitung bedeutet „vielleicht offen“ und wird nicht wiederholt. Viele solche Fälle zeigen sich im Check-up als fehlgeschlagene Befehle.
 
 ## Sensoren für Verläufe und Automationen
 
@@ -121,7 +121,7 @@ Beispiel: Wie schnell öffnet die Haustür? Den Sensor `…_last_action_duration
 **Home-Assistant-Log:** Neue Bluetooth-Probleme, wiederholte Befehle und Befunde des Check-ups werden mit der eingestellten *Log-Stufe für Probleme* geschrieben:
 
 - **Warnung** (Standard): erscheint ohne weitere Einstellung im Log.
-- **Info** oder **Debug**: erscheint nur, wenn diese Stufe für die Integration aktiv ist. Für eine Fehlersuche mit allen Details: *Einstellungen → Geräte & Dienste → Nuki Lock → ⋮ → Debug-Protokollierung aktivieren*, das Problem nachstellen, danach wieder deaktivieren. Home Assistant bietet dann die Log-Datei zum Herunterladen an.
+- **Info** oder **Debug**: erscheint nur, wenn diese Stufe für die Integration aktiv ist. Für eine Fehlersuche mit allen Details: *Einstellungen → Geräte & Dienste → Nuki+ → ⋮ → Debug-Protokollierung aktivieren*, das Problem nachstellen, danach wieder deaktivieren. Home Assistant bietet dann die Log-Datei zum Herunterladen an.
 
 Fehlgeschlagene Befehle meldet Home Assistant unabhängig davon immer als Fehler der Aktion.
 
@@ -131,7 +131,7 @@ Fehlgeschlagene Befehle meldet Home Assistant unabhängig davon immer als Fehler
 
 ## Einstellungen
 
-*Einstellungen → Geräte & Dienste → Nuki Lock → Konfigurieren → Abschnitt Diagnose*
+*Einstellungen → Geräte & Dienste → Nuki+ → Konfigurieren → Abschnitt Diagnose*
 
 | Option | Standard | Wirkung |
 |---|---|---|
@@ -147,5 +147,5 @@ Der Check-up und die Befehlsstatistik sind immer verfügbar. Der Check-up fragt 
 Hilft das alles nicht weiter, bitte ein [Issue](https://github.com/kewe87/hass_nuki_ng/issues) anlegen und mitschicken:
 
 1. den Bericht des Check-ups (Text der Benachrichtigung),
-2. die Diagnosedaten: *Einstellungen → Geräte & Dienste → Nuki Lock → ⋮ → Diagnosedaten herunterladen*. Tokens und Adressen sind darin entfernt. Sie enthalten den Bluetooth-Verlauf der letzten 24 h und die Befehlsstatistik.
+2. die Diagnosedaten: *Einstellungen → Geräte & Dienste → Nuki+ → ⋮ → Diagnosedaten herunterladen*. Tokens und Adressen sind darin entfernt. Sie enthalten den Bluetooth-Verlauf der letzten 24 h und die Befehlsstatistik.
 3. bei Bedarf ein Debug-Log (siehe oben).

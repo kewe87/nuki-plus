@@ -144,7 +144,7 @@ Der Check-up und die Befehlsstatistik sind immer verfügbar. Der Check-up fragt 
 
 ## Fehler melden
 
-Hilft das alles nicht weiter, bitte ein [Issue](https://github.com/kewe87/hass_nuki_ng/issues) anlegen und mitschicken:
+Hilft das alles nicht weiter, bitte ein [Issue](https://github.com/kewe87/nuki-plus/issues) anlegen und mitschicken:
 
 1. den Bericht des Check-ups (Text der Benachrichtigung),
 2. die Diagnosedaten: *Einstellungen → Geräte & Dienste → Nuki+ → ⋮ → Diagnosedaten herunterladen*. Tokens und Adressen sind darin entfernt. Sie enthalten den Bluetooth-Verlauf der letzten 24 h und die Befehlsstatistik.

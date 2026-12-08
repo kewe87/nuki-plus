@@ -2,9 +2,9 @@
 
 # Changelog
 
-## Unreleased
+## 0.7.6 (2026-12-08)
 
-- **New name: Nuki+** (formerly nuki_ng). Same integration, same domain, same entity IDs and actions – nothing to do.
+- **New name: Nuki+** (formerly nuki_ng). Same integration, same domain, same entity IDs and actions – nothing to do. The repository moved to `kewe87/nuki-plus`; old links redirect.
 - **Bridges are found via DHCP.** A new bridge on the network is offered for setup with its address filled in; a configured bridge that got a new IP address is updated by itself (a host name is left alone).
 - **Change address and tokens** without removing the entry: *⋮ → Reconfigure*. It refuses a token or address of a different bridge.
 - **New devices without a reload:** a lock or opener paired later, a new authorization or a newly reported feature gets its entities right away. A device the bridge no longer reports is removed after 30 minutes.

@@ -144,7 +144,7 @@ The check-up and the command statistics are always available. The check-up asks 
 
 ## Reporting a bug
 
-If none of this helps, please open an [issue](https://github.com/kewe87/hass_nuki_ng/issues) and attach:
+If none of this helps, please open an [issue](https://github.com/kewe87/nuki-plus/issues) and attach:
 
 1. the check-up report (text of the notification),
 2. the diagnostics: *Settings → Devices & services → Nuki+ → ⋮ → Download diagnostics*. Tokens and addresses are removed. It contains the Bluetooth history of the last 24 h and the command statistics.

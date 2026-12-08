@@ -2,9 +2,9 @@
 
 # Änderungsprotokoll
 
-## Unveröffentlicht
+## 0.7.6 (08.12.2026)
 
-- **Neuer Name: Nuki+** (früher nuki_ng). Dieselbe Integration, dieselbe Domain, dieselben Entitäts-IDs und Aktionen – nichts zu tun.
+- **Neuer Name: Nuki+** (früher nuki_ng). Dieselbe Integration, dieselbe Domain, dieselben Entitäts-IDs und Aktionen – nichts zu tun. Das Repository heißt jetzt `kewe87/nuki-plus`, alte Links leiten weiter.
 - **Bridges werden per DHCP gefunden.** Eine neue Bridge im Netz wird mit eingetragener Adresse zur Einrichtung angeboten; eine eingerichtete Bridge mit neuer IP-Adresse wird von selbst aktualisiert (ein Hostname bleibt unverändert).
 - **Adresse und Tokens ändern**, ohne den Eintrag zu löschen: *⋮ → Neu konfigurieren*. Token oder Adresse einer anderen Bridge werden abgelehnt.
 - **Neue Geräte ohne Neuladen:** ein später gekoppeltes Schloss oder ein Opener, eine neue Berechtigung oder eine neu gemeldete Funktion bekommt sofort ihre Entitäten. Ein Gerät, das die Bridge nicht mehr meldet, wird nach 30 Minuten entfernt.

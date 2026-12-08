@@ -90,12 +90,12 @@ Core = Home Assistant 2026.11 (pynuki 1.6.3), kvj = kvj/hass_nuki_ng 0.5.5, am Q
 
 ## Installation
 
-[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=kewe87&repository=hass_nuki_ng&category=integration)
+[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=kewe87&repository=nuki-plus&category=integration)
 
 1. In HACS nach **Nuki+** (von kewe87) suchen und installieren
 2. Home Assistant neu starten
 
-Falls es noch nicht auftaucht: HACS → ⋮ → *Benutzerdefinierte Repositories*, `https://github.com/kewe87/hass_nuki_ng` mit Typ *Integration* hinzufügen, dann **Nuki+** installieren.
+Falls es noch nicht auftaucht: HACS → ⋮ → *Benutzerdefinierte Repositories*, `https://github.com/kewe87/nuki-plus` mit Typ *Integration* hinzufügen, dann **Nuki+** installieren.
 
 **Umstieg von kvj:** altes Repository in HACS entfernen (Integration behalten), dieses installieren, neu starten.
 
@@ -268,11 +268,11 @@ actions:
 
 ## Gefällt dir Nuki+?
 
-Dann freue ich mich über einen ⭐ auf [GitHub](https://github.com/kewe87/hass_nuki_ng). Das hilft anderen, das Projekt zu finden. Fehler und Ideen gerne als [Issue](https://github.com/kewe87/hass_nuki_ng/issues).
+Dann freue ich mich über einen ⭐ auf [GitHub](https://github.com/kewe87/nuki-plus). Das hilft anderen, das Projekt zu finden. Fehler und Ideen gerne als [Issue](https://github.com/kewe87/nuki-plus/issues).
 
 ## Änderungen
 
-[CHANGELOG.de.md](CHANGELOG.de.md) · [Releases](https://github.com/kewe87/hass_nuki_ng/releases)
+[CHANGELOG.de.md](CHANGELOG.de.md) · [Releases](https://github.com/kewe87/nuki-plus/releases)
 
 ## Lizenz
 
@@ -285,6 +285,6 @@ Nuki+ ist ein kostenloses Hobbyprojekt, von Nuki-Fans für Nuki-Fans: Nuki baut 
 
 Es ist **kein** offizielles Nuki-Produkt und steht in keiner Verbindung zur Nuki Home Solutions GmbH; es wird von ihr weder unterstützt noch empfohlen.
 Der Name *Nuki* und das Nuki-Logo sind Marken der Nuki Home Solutions GmbH; alle Rechte daran (auch das Urheberrecht am Logo) liegen bei Nuki. Sie dienen hier ausschließlich als Hinweis, mit welchen Geräten diese Integration funktioniert.
-Wünscht Nuki die Entfernung des Logos, genügt ein [Issue](https://github.com/kewe87/hass_nuki_ng/issues) – es wird umgehend entfernt.
+Wünscht Nuki die Entfernung des Logos, genügt ein [Issue](https://github.com/kewe87/nuki-plus/issues) – es wird umgehend entfernt.
 
 Bereitgestellt „wie besehen“, ohne Gewährleistung.

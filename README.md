@@ -90,12 +90,12 @@ Core = Home Assistant 2026.11 (pynuki 1.6.3), kvj = kvj/hass_nuki_ng 0.5.5, chec
 
 ## Installation
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=kewe87&repository=hass_nuki_ng&category=integration)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=kewe87&repository=nuki-plus&category=integration)
 
 1. In HACS, search for **Nuki+** (by kewe87) and install it
 2. Restart Home Assistant
 
-If it does not show up yet: HACS → ⋮ → *Custom repositories*, add `https://github.com/kewe87/hass_nuki_ng` with type *Integration*, then install **Nuki+**.
+If it does not show up yet: HACS → ⋮ → *Custom repositories*, add `https://github.com/kewe87/nuki-plus` with type *Integration*, then install **Nuki+**.
 
 **Coming from kvj:** remove the old repository from HACS (keep the integration), install this one, restart.
 
@@ -269,11 +269,11 @@ actions:
 
 ## Like Nuki+?
 
-Then I'd be happy about a ⭐ on [GitHub](https://github.com/kewe87/hass_nuki_ng). It helps others find the project. Bugs and ideas are welcome as [issues](https://github.com/kewe87/hass_nuki_ng/issues).
+Then I'd be happy about a ⭐ on [GitHub](https://github.com/kewe87/nuki-plus). It helps others find the project. Bugs and ideas are welcome as [issues](https://github.com/kewe87/nuki-plus/issues).
 
 ## Changelog
 
-[CHANGELOG.md](CHANGELOG.md) · [Releases](https://github.com/kewe87/hass_nuki_ng/releases)
+[CHANGELOG.md](CHANGELOG.md) · [Releases](https://github.com/kewe87/nuki-plus/releases)
 
 ## License
 
@@ -286,6 +286,6 @@ Nuki+ is a free hobby project, made by Nuki fans for Nuki fans: Nuki builds grea
 
 It is **not** an official Nuki product and is not affiliated with, endorsed or supported by Nuki Home Solutions GmbH.
 The name *Nuki* and the Nuki logo are trademarks of Nuki Home Solutions GmbH; all rights (including copyright in the logo) remain with Nuki. They are used solely to show which devices this integration works with.
-If you represent Nuki and would like the logo removed, please open an [issue](https://github.com/kewe87/hass_nuki_ng/issues) – it will be removed right away.
+If you represent Nuki and would like the logo removed, please open an [issue](https://github.com/kewe87/nuki-plus/issues) – it will be removed right away.
 
 Provided "as is", without warranty.

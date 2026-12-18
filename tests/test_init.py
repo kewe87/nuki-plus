@@ -7,6 +7,7 @@ import pytest
 from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.nuki_ng import (
     _remove_legacy_devices,
@@ -22,6 +23,7 @@ from .conftest import (
     TOKEN,
     Reply,
     connect_error,
+    entity_id,
     make_entry,
     setup_entry,
 )
@@ -325,3 +327,44 @@ async def test_bridge_device_is_never_removed_as_stale(hass, fake, freezer):
     freezer.tick(STALE_DEVICE_TIME * 2)
     await _poll(hass, entry)
     assert _find(hass, entry, HARDWARE_ID) is not None
+
+
+async def test_web_only_entry_has_no_phantom_bridge(hass, fake, freezer):
+    """Issue #1: without a bridge, health and check-up hung on a bridge device with the id None.
+
+    It was removed as stale and added again on every update, entities and all.
+    """
+    from custom_components.nuki_ng import STALE_DEVICE_TIME, web_device_id
+
+    entry = await setup_entry(hass, data={"address": "", "token": ""}, unique_id=None)
+    web = _find(hass, entry, web_device_id(entry))
+    assert web is not None and web.name == "Nuki Web" and web.entry_type is dr.DeviceEntryType.SERVICE
+    assert _find(hass, entry, "None") is None
+    health = entity_id(hass, "sensor", f"nuki-bridge-{web_device_id(entry)}-health")
+    assert er.async_get(hass).async_get(health).device_id == web.id
+    first = hass.states.get(health)
+    assert first is not None
+    for _ in range(3):
+        freezer.tick(STALE_DEVICE_TIME)
+        await _poll(hass, entry)
+    assert _find(hass, entry, web_device_id(entry)) is not None
+    assert hass.states.get(health) is not None
+    assert hass.states.get(health).last_changed == first.last_changed, "never removed and added again"
+
+
+async def test_web_only_entry_moves_off_the_old_phantom_bridge(hass, fake):
+    from custom_components.nuki_ng import web_device_id
+
+    entry = make_entry(data={"address": "", "token": ""}, unique_id=None)
+    entry.add_to_hass(hass)
+    phantom = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "None")}, name="Nuki Bridge")
+    old = er.async_get(hass).async_get_or_create(
+        "sensor", DOMAIN, "nuki-bridge-None-health", config_entry=entry, device_id=phantom.id, suggested_object_id="nuki_bridge_gesundheit"
+    )
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert dr.async_get(hass).async_get(phantom.id) is None
+    moved = er.async_get(hass).async_get(old.entity_id)
+    assert moved is not None, "the entity keeps its id and history"
+    assert moved.unique_id == f"nuki-bridge-{web_device_id(entry)}-health"
+    assert moved.device_id == _find(hass, entry, web_device_id(entry)).id

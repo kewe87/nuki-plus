@@ -2,6 +2,10 @@
 
 # Änderungsprotokoll
 
+## 0.7.7 (18.12.2026)
+
+- **Behoben: Phantom-Bridge ohne Bridge** ([#1](https://github.com/kewe87/nuki-plus/issues/1)). Nur mit der Web-API hingen Gesundheit und Check-up an einem Gerät *Nuki Bridge* mit der ID `None`. Es wurde bei jeder Aktualisierung als verschwunden entfernt und samt Entitäten neu angelegt, was den Recorder füllte (rund 40.000 Zeilen je Entität in zwei Wochen). Sie gehören jetzt zu einem Dienst-Gerät *Nuki Web*, das bleibt. Vorhandene Entitäten ziehen mit ihren Entitäts-IDs und ihrem Verlauf um, das leere Bridge-Gerät wird entfernt. Neue Installationen nennen sie `sensor.nuki_web_health` und `button.nuki_web_check_up`.
+
 ## 0.7.6 (08.12.2026)
 
 - **Neuer Name: Nuki+** (früher nuki_ng). Dieselbe Integration, dieselbe Domain, dieselben Entitäts-IDs und Aktionen – nichts zu tun. Das Repository heißt jetzt `kewe87/nuki-plus`, alte Links leiten weiter.

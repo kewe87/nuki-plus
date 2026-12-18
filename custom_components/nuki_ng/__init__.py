@@ -91,6 +91,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool
             hass.config_entries.async_update_entry(entry, unique_id=str(hardware_id))
 
     _remove_legacy_devices(hass, entry, coordinator)
+    _migrate_web_only(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(coordinator.async_add_listener(_stale_device_remover(hass, entry, coordinator)))
     if not hasattr(config_entries, "OptionsFlowWithReload"):  # pragma: no cover - HA < 2025.8
@@ -100,12 +101,44 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool
     return True
 
 
+def web_device_id(entry: config_entries.ConfigEntry) -> str:
+    """Device id of the web account: without a bridge, health and check-up belong to it."""
+    return f"web-{entry.entry_id}"
+
+
 def _current_ids(coordinator: NukiCoordinator) -> set[str]:
-    """Device ids this entry provides right now: the devices and the bridge."""
+    """Device ids this entry provides right now: the devices and the bridge (or the web account)."""
     ids = {str(dev_id) for dev_id in ((coordinator.data or {}).get("devices") or {})}
-    if (bridge_id := coordinator.info_data().get("ids", {}).get("hardwareId")) is not None:
+    if not coordinator.api.can_bridge():
+        ids.add(web_device_id(coordinator.entry))
+    elif (bridge_id := coordinator.info_data().get("ids", {}).get("hardwareId")) is not None:
         ids.add(str(bridge_id))
     return ids
+
+
+def _migrate_web_only(hass: HomeAssistant, entry: NukiConfigEntry, coordinator: NukiCoordinator) -> None:
+    """Move health and check-up of a web-only entry off the phantom bridge device.
+
+    Up to 0.7.6 they hung on a bridge device with the id None. That device was
+    removed as stale and added again on every update, and with it its entities.
+    The entities keep their entity ids and history.
+    """
+    if coordinator.api.can_bridge():
+        return
+    ent_reg = er.async_get(hass)
+    old_prefix, new_prefix = "nuki-bridge-None-", f"nuki-bridge-{web_device_id(entry)}-"
+    for entity in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        if entity.unique_id.startswith(old_prefix):
+            new_unique_id = new_prefix + entity.unique_id.removeprefix(old_prefix)
+            if ent_reg.async_get_entity_id(entity.domain, DOMAIN, new_unique_id) is None:
+                # Off the old device first, or removing that device would take the entity with it
+                ent_reg.async_update_entity(entity.entity_id, new_unique_id=new_unique_id, device_id=None)
+            else:
+                ent_reg.async_remove(entity.entity_id)
+    dev_reg = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+        if any(ident[0] == DOMAIN and ident[1] in (None, "None") for ident in device.identifiers):
+            dev_reg.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
 
 
 def _remove_legacy_devices(hass: HomeAssistant, entry: NukiConfigEntry, coordinator: NukiCoordinator) -> None:
@@ -517,11 +550,21 @@ class NukiBridge(CoordinatorEntity[NukiCoordinator]):
 
     @property
     def get_id(self) -> Any:
+        if not self.coordinator.api.can_bridge():
+            return web_device_id(self.coordinator.entry)
         return self.data.get("ids", {}).get("hardwareId")
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Correct HA-compliant Bridge info."""
+        """Correct HA-compliant Bridge info, or the web account without a bridge."""
+        if not self.coordinator.api.can_bridge():
+            return DeviceInfo(
+                identifiers={(DOMAIN, self.get_id)},
+                name="Nuki Web",
+                manufacturer="Nuki",
+                model="Web API",
+                entry_type=dr.DeviceEntryType.SERVICE,
+            )
         model = (
             "Hardware Bridge"
             if self.data.get("bridgeType", 1) == 1

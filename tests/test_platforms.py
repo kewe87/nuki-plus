@@ -347,8 +347,9 @@ async def test_buttons(hass, fake, entry):
 async def test_web_only_has_no_bridge_entities(hass, fake):
     await setup_entry(hass, data={"address": "", "token": ""}, unique_id=None)
     ids = [s.entity_id for s in hass.states.async_all()]
-    assert "button.nuki_bridge_check_up" in ids
-    assert "button.nuki_bridge_reboot" not in ids
+    assert "button.nuki_web_check_up" in ids
+    assert "sensor.nuki_web_health" in ids
+    assert not [i for i in ids if "nuki_bridge" in i]
     assert not [i for i in ids if i.startswith("event.")]
     assert not [i for i in ids if i.endswith("_signal_strength")]
     assert hass.states.get(entity_id(hass, "sensor", f"nuki-{WEB_OPENER_ID}-state")).state == "online"
